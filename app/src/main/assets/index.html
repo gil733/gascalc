@@ -114,7 +114,7 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
 <div class="band">
   <h2>מיכלים מתאימים</h2>
   <div class="opts" id="opts"></div>
-  <p class="note">מוצגים מיכלים שהנפח הנטו נמצא בטווח נפח הכיבוי שלהם לפי טופס ההרצה, וכמות הגז הנדרשת לא עוברת את המילוי המרבי. הנתונים מטפסי ההרצה של טלפייר: Fike Impulse (מדריך Fike ‏06-542 Rev.4) ו-SAFE ‏(TFN-200 Rev.A).</p>
+  <p class="note">מוצגים רק פתרונות של מיכל אחד. מוצגים מיכלים שהנפח הנטו נמצא בטווח נפח הכיבוי שלהם לפי טופס ההרצה, וכמות הגז הנדרשת לא עוברת את המילוי המרבי. הנתונים מטפסי ההרצה של טלפייר: Fike Impulse (מדריך Fike ‏06-542 Rev.4) ו-SAFE ‏(TFN-200 Rev.A).</p>
 </div>
 
 <div class="band">
@@ -189,7 +189,7 @@ const nmH=c=>`${c.nm} <bdi>${c.code}</bdi>`,nmT=c=>`${c.mk} ${c.code} ${c.nm}`,s
 const ceil1=x=>Math.ceil(x*10-1e-9)/10;
 function actualC(r,kg){if(!kg||!r.net)return null;const x=kg*r.S/r.net;return 100*x/(1+x)}
 function options(r){
- if(st.gas!=='fm'||r.W<=0||r.net<=0)return {list:[],multi:[]};
+ if(st.gas!=='fm'||r.W<=0||r.net<=0)return {list:[],over:null};
  const mk=st.mk||'all';
  const pool=CONT.filter(c=>mk==='all'||c.mk===mk);
  const list=[];
@@ -200,31 +200,26 @@ function options(r){
   list.push({c,fill,ac:actualC(r,fill)});
  });
  list.sort((a,b)=>(a.c.src===b.c.src?0:a.c.src==='form'?-1:1)||(a.fill-b.fill)||(a.c.noz||1)-(b.c.noz||1));
- const multi=[];
- if(!list.some(o=>o.c.src==='form')){
-  ['Fike','SAFE'].filter(m=>mk==='all'||mk===m).forEach(m=>{
-   const fc=pool.filter(c=>c.mk===m&&c.vol);
-   for(let n=2;n<=20;n++){const per=r.net/n,kg=r.W/n;
-    const c=fc.filter(c=>per>=c.vol[0]&&per<=c.vol[1]&&kg<=c.fill[1]).sort((a,b)=>(a.noz||1)-(b.noz||1))[0];
-    if(c){multi.push({c,n,per,kg:Math.min(c.fill[1],Math.max(c.fill[0],ceil1(kg)))});break}}
-  });
- }
- return {list,multi};
+ const forms=pool.filter(c=>c.vol);
+ const maxV=forms.length?Math.max(...forms.map(c=>c.vol[1])):0;
+ const big=forms.find(c=>c.vol[1]===maxV);
+ const over=!list.length&&maxV>0&&r.net>maxV?{maxV,big}:null;
+ return {list,over};
 }
 function pickOf(op){return op.list.find(o=>o.c.id===st.pick)||op.list[0]||null}
 function renderOpts(r,op,pk){
  const el=$('opts');
  if(st.gas!=='fm'){el.innerHTML='<p class="note">לגז Novec 1230 אין טפסי הרצה בפרויקט. יש לבדוק מיכל מתאים במחירון טלפייר.</p>';return}
- if(!op.list.length&&!op.multi.length){el.innerHTML='<p class="note">אין מיכל pre-engineered שמתאים לנפח הזה. יש לשקול מערכת engineered.</p>';return}
+ if(op.over){el.innerHTML=`<div class="opt multi on"><div class="oh"><b>נדרשת הרצת מחשב (engineered)</b></div><p class="note" style="margin:6px 0 0">הנפח הנטו (${f(r.net,1)} מ״ק) גדול מנפח הכיבוי המרבי של מיכל pre-engineered בודד (${f(op.over.maxV,1)} מ״ק, ${op.over.big.mk} <bdi>${op.over.big.code}</bdi>). יש להעביר את נתוני החדר להרצת מחשב לפי השטח.${(st.mk||'all')!=='all'?' כרגע מוצג רק יצרן אחד. כדאי לבדוק גם עם "כל היצרנים".':''}</p></div>`;return}
+ if(!op.list.length){el.innerHTML='<p class="note">אין מיכל pre-engineered בודד שמתאים לנפח הזה לפי הטפסים. יש לבדוק מול היצרן או לבצע הרצת מחשב.</p>';return}
  el.innerHTML=op.list.map(o=>`<label class="opt${pk&&o.c.id===pk.c.id?' on':''}"><input type="radio" name="pick" value="${o.c.id}"${pk&&o.c.id===pk.c.id?' checked':''}>
   <div class="oh"><span class="mk mk-${o.c.mk}">${o.c.mk}</span><b>${nmH(o.c)}</b>${o.c.src==='price'?'<span class="note">מחירון בלבד</span>':''}</div>
   <div class="om"><span>מילוי <b>${f(o.fill,1)} ק״ג</b></span><span>ריכוז בפועל <b class="${o.ac>r.g.noael?'bad':''}">${f(o.ac,2)}%</b></span>${o.c.vol?`<span>נפח מדורג <b>${f(o.c.vol[0],1)}–${f(o.c.vol[1],1)} מ״ק</b></span>`:''}${o.c.noz?`<span>נחירים <b>${o.c.noz}</b></span>`:''}</div>
-  <ul>${o.c.det.map(d=>`<li>${d}</li>`).join('')}</ul></label>`).join('')+
-  op.multi.map(m=>`<div class="opt multi"><div class="oh"><span class="mk mk-${m.c.mk}">${m.c.mk}</span><b>${m.n} × ${nmH(m.c)}</b></div><p class="note" style="margin:6px 0 0">חלוקת החדר ל-${m.n} אזורים של כ-${f(m.per,1)} מ״ק, מיכל לכל אזור (כ-${f(m.kg,1)} ק״ג לאזור). חלופה: מערכת engineered.</p></div>`).join('');
+  <ul>${o.c.det.map(d=>`<li>${d}</li>`).join('')}</ul></label>`).join('');
 }
 function update(){
  const r=calc(),op=options(r),pk=pickOf(op),ac=pk?pk.ac:null;
- const sgTxt=st.gas!=='fm'?'לבדוק במחירון טלפייר מיכל Novec מתאים':pk?`${nmT(pk.c)} · ${f(pk.fill,1)} ק״ג`:op.multi.length?op.multi.map(m=>`${m.n} × ${nmT(m.c)}`).join(' או '):'אין מיכל pre-engineered מתאים';
+ const sgTxt=st.gas!=='fm'?'לבדוק במחירון טלפייר מיכל Novec מתאים':pk?`${nmT(pk.c)} · ${f(pk.fill,1)} ק״ג`:op.over?'נדרשת הרצת מחשב (engineered)':'אין מיכל pre-engineered מתאים';
  $('res').innerHTML=`<div>כמות ${r.g.lab} נדרשת</div>
  <div class="big">${f(r.W,1)} <small>ק״ג</small></div>
  <div class="row"><span>נפח ברוטו</span><b>${f(r.gross)} מ״ק</b></div>
