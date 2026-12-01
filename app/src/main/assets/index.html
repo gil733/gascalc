@@ -57,13 +57,15 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
 .mk{border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700;color:#fff}.mk-Fike{background:#2e6f8e}.mk-SAFE{background:#3f8f6b}
 .om{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;color:var(--mut)}.om b{color:var(--ink);white-space:nowrap}.om b.bad{color:var(--red)}
 .opt ul{margin:8px 0 0;padding-inline-start:18px;font-size:14px;color:var(--mut)}.opt.multi{cursor:default}
+.zh{font-size:17px;margin:18px 0 10px}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.mode{display:flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;color:var(--ink);font-size:15px;cursor:pointer;position:relative}.mode.on{border-color:var(--red);font-weight:700}.mode input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0}
 .roomsbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;padding-bottom:0}
 @media(max-width:700px){.roomsbar{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.fig{min-height:300px}}
 @media(max-width:700px){
  thead{display:none}tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
  td{border:0;padding:0}td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut)}
- td.c-name{grid-column:span 3}td.c-type{grid-column:span 2}td.c-vol{grid-column:span 1;align-self:end}td.c-del{align-self:end}
+ td.c-name{grid-column:span 4}td.c-type{grid-column:span 2}td.c-zn{grid-column:span 2}td.c-vol{grid-column:span 1;align-self:end}td.c-del{align-self:end}
  td.c-sw{display:none}
 }
 </style>
@@ -88,7 +90,7 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
 <div class="band">
   <h2>גושים</h2>
   <table>
-    <thead><tr><th></th><th>שם</th><th>סוג</th><th>אורך X</th><th>רוחב Y</th><th>גובה</th><th>מיקום X</th><th>מיקום Y</th><th>גובה בסיס</th><th>נפח מ״ק</th><th></th></tr></thead>
+    <thead><tr><th></th><th>שם</th><th>סוג</th><th>אזור הגנה</th><th>אורך X</th><th>רוחב Y</th><th>גובה</th><th>מיקום X</th><th>מיקום Y</th><th>גובה בסיס</th><th>נפח מ״ק</th><th></th></tr></thead>
     <tbody id="tb"></tbody>
   </table>
   <div class="btns">
@@ -96,7 +98,7 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
     <button id="addS">+ הפחתה (עמוד/קורה)</button>
     <button id="reset">דוגמה מחדש</button>
   </div>
-  <p class="note">מידות במטרים. "מיקום" הוא המרחק מהפינה של החדר וקובע רק את הציור. "גובה בסיס" הוא הגובה שבו הגוש מתחיל, למשל 2.8 לחלל מעל תקרה אקוסטית או 0.6- לרצפה צפה. גושים חופפים נספרים פעמיים, לכן מחלקים את החדר בלי חפיפות.</p>
+  <p class="note">מידות במטרים. "מיקום" הוא המרחק מהפינה של החדר וקובע רק את הציור. "גובה בסיס" הוא הגובה שבו הגוש מתחיל, למשל 2.8 לחלל מעל תקרה אקוסטית או 0.6- לרצפה צפה. גושים חופפים נספרים פעמיים, לכן מחלקים את החדר בלי חפיפות. "אזור הגנה" קובע לאיזה חלל שייך הגוש: חלל החדר, מעל תקרה אקוסטית או רצפה צפה. כל אזור מקבל חישוב משלו.</p>
 </div>
 
 <div class="band">
@@ -113,7 +115,7 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
 
 <div class="band">
   <h2>מיכלים מתאימים</h2>
-  <div class="opts" id="opts"></div>
+  <div id="opts"></div>
   <p class="note">מוצגים רק פתרונות של מיכל אחד. מוצגים מיכלים שהנפח הנטו נמצא בטווח נפח הכיבוי שלהם לפי טופס ההרצה, וכמות הגז הנדרשת לא עוברת את המילוי המרבי. הנתונים מטפסי ההרצה של טלפייר: Fike Impulse (מדריך Fike ‏06-542 Rev.4) ו-SAFE ‏(TFN-200 Rev.A).</p>
 </div>
 
@@ -154,20 +156,25 @@ function renderTable(){
   <td class="c-sw"><span class="sw" style="background:${colorOf(b,i)}"></span></td>
   <td class="c-name" data-l="שם"><input data-i="${i}" data-k="n" value="${esc(b.n)}"></td>
   <td class="c-type" data-l="סוג"><select data-i="${i}" data-k="t"><option value="v"${b.t==='v'?' selected':''}>חלל (+)</option><option value="s"${b.t==='s'?' selected':''}>הפחתה (−)</option></select></td>
+  <td class="c-zn" data-l="אזור הגנה"><select data-i="${i}" data-k="zn">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}"${(b.zn||'room')===k?' selected':''}>${v}</option>`).join('')}</select></td>
   ${FIELDS.map(([k,l])=>`<td data-l="${l}"><input type="number" inputmode="decimal" step="0.05" data-i="${i}" data-k="${k}" value="${b[k]}"></td>`).join('')}
   <td class="c-vol vol" data-l="נפח" id="v${i}">${b.t==='s'?'−':''}${f(vol(b))}</td>
   <td class="c-del"><button class="del" data-del="${i}" aria-label="מחק גוש">×</button></td></tr>`).join('');
 }
-function calc(){
+const ZONES={room:'חלל החדר',ceil:'מעל תקרה אקוסטית',floor:'רצפה צפה'};
+const zOf=b=>b.zn||'room';
+function calc(zn){
  const g=defs[st.gas],T=+st.temp,C=+st.conc;
- const gross=st.blocks.filter(b=>b.t==='v').reduce((s,b)=>s+vol(b),0);
- const sub=st.blocks.filter(b=>b.t==='s').reduce((s,b)=>s+vol(b),0);
+ const bl=st.blocks.filter(b=>zn==null||zOf(b)===zn);
+ const gross=bl.filter(b=>b.t==='v').reduce((s,b)=>s+vol(b),0);
+ const sub=bl.filter(b=>b.t==='s').reduce((s,b)=>s+vol(b),0);
  const net=Math.max(0,gross-sub);
  const S=g.a+g.b*T;
  const W=C>0&&C<100?net/S*C/(100-C):0;
- const top=Math.max(0,...st.blocks.filter(b=>b.t==='v').map(b=>(+b.z||0)+(+b.h||0)));
+ const top=Math.max(0,...bl.filter(b=>b.t==='v').map(b=>(+b.z||0)+(+b.h||0)));
  return {g,T,C,gross,sub,net,S,W,top};
 }
+const withNet=(r,net)=>{const W=r.C>0&&r.C<100?net/r.S*r.C/(100-r.C):0;return {...r,net,W}};
 const CONT=[
  {id:'fk9-1',mk:'Fike',code:'Impulse',nm:'מיכל 9 ל׳ · נחיר אחד',pn:'מיכל 70-349',fill:[4.5,9.5],vol:[8.2,17.2],noz:1,src:'form',
   det:['נחיר 360°: יצרן <bdi>84-046-040</bdi>, טלפייר <bdi>TEN-15360</bdi>, קדח 4.0 מ״מ','נחיר 180°: יצרן <bdi>84-053-042</bdi>, טלפייר <bdi>TEN-15180</bdi>, קדח 4.2 מ״מ','מחבר נחיר <bdi>1/2"</bdi> (15 מ״מ)','צנרת <bdi>1/2" Sch-40</bdi> ללא תפר, עד 10.6 מ׳ ועד 8 זוויות. מעל 8 זוויות מורידים 0.5 מ׳ לכל זווית']},
@@ -188,12 +195,13 @@ const CONT=[
 const nmH=c=>`${c.nm} <bdi>${c.code}</bdi>`,nmT=c=>`${c.mk} ${c.code} ${c.nm}`,strip=t=>t.replace(/<[^>]+>/g,'');
 const ceil1=x=>Math.ceil(x*10-1e-9)/10;
 function actualC(r,kg){if(!kg||!r.net)return null;const x=kg*r.S/r.net;return 100*x/(1+x)}
-function options(r){
+function options(r,only2){
  if(st.gas!=='fm'||r.W<=0||r.net<=0)return {list:[],over:null};
  const mk=st.mk||'all';
  const pool=CONT.filter(c=>mk==='all'||c.mk===mk);
  const list=[];
  pool.forEach(c=>{
+  if(only2&&(c.noz!==2||c.src!=='form'))return;
   if(r.W>c.fill[1]+1e-9)return;
   if(c.vol&&(r.net<c.vol[0]||r.net>c.vol[1]))return;
   const fill=Math.min(c.fill[1],Math.max(c.fill[0],ceil1(r.W)));
@@ -206,55 +214,92 @@ function options(r){
  const over=!list.length&&maxV>0&&r.net>maxV?{maxV,big}:null;
  return {list,over};
 }
-function pickOf(op){return op.list.find(o=>o.c.id===st.pick)||op.list[0]||null}
-function renderOpts(r,op,pk){
- const el=$('opts');
- if(st.gas!=='fm'){el.innerHTML='<p class="note">לגז Novec 1230 אין טפסי הרצה בפרויקט. יש לבדוק מיכל מתאים במחירון טלפייר.</p>';return}
- if(op.over){el.innerHTML=`<div class="opt multi on"><div class="oh"><b>נדרשת הרצת מחשב (engineered)</b></div><p class="note" style="margin:6px 0 0">הנפח הנטו (${f(r.net,1)} מ״ק) גדול מנפח הכיבוי המרבי של מיכל pre-engineered בודד (${f(op.over.maxV,1)} מ״ק, ${op.over.big.mk} <bdi>${op.over.big.code}</bdi>). יש להעביר את נתוני החדר להרצת מחשב לפי השטח.${(st.mk||'all')!=='all'?' כרגע מוצג רק יצרן אחד. כדאי לבדוק גם עם "כל היצרנים".':''}</p></div>`;return}
- if(!op.list.length){el.innerHTML='<p class="note">אין מיכל pre-engineered בודד שמתאים לנפח הזה לפי הטפסים. יש לבדוק מול היצרן או לבצע הרצת מחשב.</p>';return}
- el.innerHTML=op.list.map(o=>`<label class="opt${pk&&o.c.id===pk.c.id?' on':''}"><input type="radio" name="pick" value="${o.c.id}"${pk&&o.c.id===pk.c.id?' checked':''}>
+function pickOf(op,key){const id=(st.picks||{})[key];return op.list.find(o=>o.c.id===id)||op.list[0]||null}
+function card(o,r,pk,name){return `<label class="opt${pk&&o.c.id===pk.c.id?' on':''}"><input type="radio" name="${name}" value="${o.c.id}"${pk&&o.c.id===pk.c.id?' checked':''}>
   <div class="oh"><span class="mk mk-${o.c.mk}">${o.c.mk}</span><b>${nmH(o.c)}</b>${o.c.src==='price'?'<span class="note">מחירון בלבד</span>':''}</div>
   <div class="om"><span>מילוי <b>${f(o.fill,1)} ק״ג</b></span><span>ריכוז בפועל <b class="${o.ac>r.g.noael?'bad':''}">${f(o.ac,2)}%</b></span>${o.c.vol?`<span>נפח מדורג <b>${f(o.c.vol[0],1)}–${f(o.c.vol[1],1)} מ״ק</b></span>`:''}${o.c.noz?`<span>נחירים <b>${o.c.noz}</b></span>`:''}</div>
-  <ul>${o.c.det.map(d=>`<li>${d}</li>`).join('')}</ul></label>`).join('');
+  <ul>${o.c.det.map(d=>`<li>${d}</li>`).join('')}</ul></label>`}
+const engCard=(t,why)=>`<div class="opt multi on"><div class="oh"><b>${t}</b></div><p class="note" style="margin:6px 0 0">${why}</p></div>`;
+function analyze(){
+ const hm=+st.hmax;
+ const zs=Object.keys(ZONES).filter(z=>st.blocks.some(b=>zOf(b)===z&&b.t==='v'));
+ const Z=zs.map(zn=>{const r=calc(zn),op=options(r),pk=pickOf(op,zn);let eng=null;
+  if(st.gas==='fm'){
+   if(hm>0&&r.top>hm)eng=`גובה הצנרת באזור הזה מגיע ל-${f(r.top)} מ׳, מעל ${f(hm,1)} מ׳. בטפסי ההרצה של SAFE ושל Fike גובה הצנרת מוגבל ל-4 מ׳ מהרצפה, כולל במערכת עם שני נחירים. נדרשת הרצת מחשב (engineered).`;
+   else if(op.over)eng=`הנפח הנטו (${f(r.net,1)} מ״ק) גדול מנפח הכיבוי המרבי של מיכל pre-engineered בודד (${f(op.over.maxV,1)} מ״ק, ${op.over.big.mk} <bdi>${op.over.big.code}</bdi>). נדרשת הרצת מחשב לפי השטח.${(st.mk||'all')!=='all'?' כרגע מוצג רק יצרן אחד. כדאי לבדוק גם עם "כל היצרנים".':''}`;
+   else if(!op.list.length)eng='אין מיכל pre-engineered בודד שמתאים לנפח הזה לפי הטפסים. יש לבדוק מול היצרן או לבצע הרצת מחשב.';
+  }
+  return {zn,r,op,pk:eng?null:pk,eng}});
+ // one container, two nozzles, two zones
+ let combo=null;
+ if(st.gas==='fm'&&Z.length===2&&Z.every(z=>!(hm>0&&z.r.top>hm))){
+  const [a,b]=Z,big=Math.max(a.r.net,b.r.net),diff=Math.abs(a.r.net-b.r.net)/big;
+  const rc=withNet(a.r,a.r.net+b.r.net),op=options(rc,true);
+  combo={diff,ok:diff<=0.1,rc,op,pk:pickOf(op,'combo')};
+ }
+ const useCombo=combo&&combo.ok&&combo.pk&&st.mode==='combo';
+ return {Z,combo,useCombo};
 }
+function renderOpts(A){
+ const el=$('opts');
+ if(st.gas!=='fm'){el.innerHTML='<p class="note">לגז Novec 1230 אין טפסי הרצה בפרויקט. יש לבדוק מיכל מתאים במחירון טלפייר.</p>';return}
+ let h='';
+ if(A.combo){
+  const [a,b]=A.Z;
+  h+=`<div class="modes"><label class="mode${!A.useCombo?' on':''}"><input type="radio" name="mode" value="sep"${!A.useCombo?' checked':''}>מיכל נפרד לכל אזור</label>`+
+   (A.combo.ok&&A.combo.pk?`<label class="mode${A.useCombo?' on':''}"><input type="radio" name="mode" value="combo"${A.useCombo?' checked':''}>מיכל אחד, נחיר לכל אזור</label>`:'')+`</div>`;
+  if(!A.combo.ok)h+=`<p class="note">מיכל אחד עם שני נחירים לא מתאים כאן: בטפסים מקטע B מתחלק שווה בין הנחירים, כלומר כל נחיר מקבל חצי מהגז. הנפחים (${f(a.r.net,1)} ו-${f(b.r.net,1)} מ״ק) שונים ב-${f(A.combo.diff*100,0)}%, יותר מ-10%.</p>`;
+  else if(!A.combo.pk)h+=`<p class="note">הנפחים של שני האזורים קרובים, אבל אין מיכל עם שני נחירים לנפח הכולל (${f(A.combo.rc.net,1)} מ״ק).</p>`;
+ }
+ if(A.useCombo){
+  const c=A.combo;
+  h+=`<h3 class="zh">שני האזורים, מיכל אחד · ${f(c.rc.net,1)} מ״ק · ${f(c.rc.W,1)} ק״ג</h3><div class="opts">${c.op.list.map(o=>card(o,c.rc,c.pk,'pick-combo')).join('')}</div>`;
+ } else A.Z.forEach(z=>{
+  h+=`<h3 class="zh">${ZONES[z.zn]} · ${f(z.r.net,1)} מ״ק · ${f(z.r.W,1)} ק״ג</h3><div class="opts">`+
+   (z.eng?engCard('נדרשת הרצת מחשב (engineered)',z.eng):z.op.list.map(o=>card(o,z.r,z.pk,'pick-'+z.zn)).join(''))+'</div>';
+ });
+ el.innerHTML=h;
+}
+const pkTxt=pk=>`${nmT(pk.c)} · ${f(pk.fill,1)} ק״ג`;
 function update(){
- const r=calc(),op=options(r),pk=pickOf(op),ac=pk?pk.ac:null;
- const sgTxt=st.gas!=='fm'?'לבדוק במחירון טלפייר מיכל Novec מתאים':pk?`${nmT(pk.c)} · ${f(pk.fill,1)} ק״ג`:op.over?'נדרשת הרצת מחשב (engineered)':'אין מיכל pre-engineered מתאים';
- $('res').innerHTML=`<div>כמות ${r.g.lab} נדרשת</div>
+ const r=calc(),A=analyze();
+ const lines=A.useCombo?[{lab:'שני האזורים',txt:pkTxt(A.combo.pk),pk:A.combo.pk}]:A.Z.map(z=>({lab:ZONES[z.zn],txt:st.gas!=='fm'?'לבדוק מיכל Novec במחירון':z.eng?'נדרשת הרצת מחשב (engineered)':z.pk?pkTxt(z.pk):'—',pk:z.pk,z}));
+ const multiZ=A.Z.length>1;
+ $('res').innerHTML=`<div>כמות ${r.g.lab} נדרשת${multiZ?' (סה״כ)':''}</div>
  <div class="big">${f(r.W,1)} <small>ק״ג</small></div>
  <div class="row"><span>נפח ברוטו</span><b>${f(r.gross)} מ״ק</b></div>
  <div class="row"><span>הפחתות</span><b>−${f(r.sub)} מ״ק</b></div>
  <div class="row"><span>נפח נטו מוגן</span><b>${f(r.net)} מ״ק</b></div>
+ ${multiZ?A.Z.map(z=>`<div class="row"><span>${ZONES[z.zn]}</span><b>${f(z.r.net,1)} מ״ק · ${f(z.r.W,1)} ק״ג</b></div>`).join(''):''}
  <div class="row"><span>ריכוז · טמפ׳</span><b>${f(r.C,1)}% · ${f(r.T,0)}°C</b></div>
- <div class="row"><span>מיכל מוצע</span><b style="white-space:normal;text-align:left"><span class="tag">${esc(sgTxt)}</span></b></div>
- ${ac!=null?`<div class="row"><span>ריכוז בפועל ב-${f(pk.fill,1)} ק״ג</span><b>${f(ac,2)}%</b></div>`:''}`;
- renderOpts(r,op,pk);
+ ${lines.map(l=>`<div class="row"><span>${multiZ?'מיכל · '+l.lab:'מיכל מוצע'}</span><b style="white-space:normal;text-align:left"><span class="tag">${esc(l.txt)}</span></b></div>${l.pk?`<div class="row"><span>ריכוז בפועל</span><b>${f(l.pk.ac,2)}%</b></div>`:''}`).join('')}`;
+ renderOpts(A);
  const w=[];
- const hm=+st.hmax;
- if(hm>0&&r.top>hm)w.push(`הגובה המרבי בחדר הוא ${f(r.top)} מ׳, יותר מ-${f(hm,1)} מ׳. בטפסי ההרצה של SAFE ושל Fike ‏(pre-engineered) גובה הצנרת מוגבל ל-4 מ׳ מהרצפה. צריך לבדוק מול היצרן או לשקול מערכת engineered.`);
- const hs=[...new Set(st.blocks.filter(b=>b.t==='v'&&(+b.z||0)>=0).map(b=>(+b.z||0)+(+b.h||0)))];
- if(hs.length>1)w.push(`יש בחדר ${hs.length} גובהי תקרה שונים. צריך לבדוק פיזור: ייתכן שנדרש נחיר לכל אזור (למשל מיכל עם שני נחירים), או מיכל נפרד לכל אזור.`);
- if(pk&&pk.c.src==='price')w.push('למיכל שנבחר אין טופס הרצה בפרויקט (הנתונים מהמחירון בלבד). יש לבדוק נפח כיבוי ומגבלות צנרת מול היצרן.');
- if(ac!=null&&ac>r.g.noael)w.push(`הריכוז בפועל (${f(ac,2)}%) גבוה מסף NOAEL של ${r.g.lab} ‏(${r.g.noael}%). בחלל שיש בו אנשים צריך לבחור מילוי קטן יותר או מיכל אחר.`);
+ const hs=[...new Set(st.blocks.filter(b=>b.t==='v'&&zOf(b)==='room').map(b=>(+b.z||0)+(+b.h||0)))];
+ if(hs.length>1)w.push(`בחלל החדר יש ${hs.length} גובהי תקרה שונים. צריך לוודא שהנחיר מכסה את כל החלל. אם תקרה מפרידה בין חללים, יש להגדיר את החלל שמעליה כאזור "מעל תקרה אקוסטית".`);
+ lines.forEach(l=>{if(l.pk&&l.pk.c.src==='price')w.push(`${l.lab}: למיכל שנבחר אין טופס הרצה בפרויקט (נתוני מחירון בלבד). יש לבדוק מול היצרן.`);
+  if(l.pk&&l.pk.ac>r.g.noael)w.push(`${l.lab}: הריכוז בפועל (${f(l.pk.ac,2)}%) גבוה מסף NOAEL של ${r.g.lab} ‏(${r.g.noael}%).`)});
  if(r.sub>r.gross*0.15)w.push('ההפחתות הן יותר מ-15% מהנפח. כדאי לוודא שמורידים רק עצמים קבועים ואטומים.');
  $('warns').innerHTML=w.map(t=>`<div class="warn">${t}</div>`).join('');
  st.blocks.forEach((b,i)=>{const e=$('v'+i);if(e)e.textContent=(b.t==='s'?'−':'')+f(vol(b))});
- const L=st.blocks.map((b,i)=>`${i+1}. ${b.n} (${b.t==='s'?'הפחתה':'חלל'}): ${f(b.l)}×${f(b.w)}×${f(b.h)} = ${b.t==='s'?'−':''}${f(vol(b))} מ״ק`).join('\n');
- $('sum').textContent=`חישוב נפח וכמות גז – ${st.name}\nתאריך: ${new Date().toLocaleDateString('he-IL')}\n${L}\n\nנפח ברוטו: ${f(r.gross)} מ״ק\nהפחתות: ${f(r.sub)} מ״ק\nנפח נטו: ${f(r.net)} מ״ק\nגז: ${r.g.lab}, ריכוז ${f(r.C,1)}%, טמפ׳ ${f(r.T,0)}°C, ‏S=${r.S.toFixed(4)}\nכמות נדרשת: ${f(r.W,2)} ק״ג\nמיכל: ${sgTxt}${pk&&pk.c.pn?` (${strip(pk.c.pn)})`:''}${ac!=null?`\nריכוז בפועל ב-${f(pk.fill,1)} ק״ג: ${f(ac,2)}%`:''}${pk?'\n'+pk.c.det.map(d=>'• '+strip(d)).join('\n'):''}\nגובה מרבי בחדר: ${f(r.top)} מ׳`;
+ const L=st.blocks.map((b,i)=>`${i+1}. ${b.n} (${b.t==='s'?'הפחתה':'חלל'}${multiZ?', '+ZONES[zOf(b)]:''}): ${f(b.l)}×${f(b.w)}×${f(b.h)} = ${b.t==='s'?'−':''}${f(vol(b))} מ״ק`).join('\n');
+ const Ztxt=multiZ?'\n'+A.Z.map(z=>`${ZONES[z.zn]}: ${f(z.r.net,2)} מ״ק, ${f(z.r.W,2)} ק״ג, גובה עד ${f(z.r.top)} מ׳`).join('\n'):'';
+ const Ctxt=lines.map(l=>`\nמיכל${multiZ?' – '+l.lab:''}: ${l.txt}${l.pk&&l.pk.c.pn?` (${strip(l.pk.c.pn)})`:''}${l.pk?`\nריכוז בפועל: ${f(l.pk.ac,2)}%\n`+l.pk.c.det.map(d=>'• '+strip(d)).join('\n'):''}${l.z&&l.z.eng?'\n'+strip(l.z.eng):''}`).join('\n');
+ $('sum').textContent=`חישוב נפח וכמות גז – ${st.name}\nתאריך: ${new Date().toLocaleDateString('he-IL')}\n${L}\n\nנפח ברוטו: ${f(r.gross)} מ״ק\nהפחתות: ${f(r.sub)} מ״ק\nנפח נטו: ${f(r.net)} מ״ק${Ztxt}\nגז: ${r.g.lab}, ריכוז ${f(r.C,1)}%, טמפ׳ ${f(r.T,0)}°C, ‏S=${r.S.toFixed(4)}\nכמות נדרשת: ${f(r.W,2)} ק״ג${A.useCombo?'\nתצורה: מיכל אחד עם נחיר לכל אזור':''}\n${Ctxt}\nגובה מרבי בחדר: ${f(r.top)} מ׳`;
  save();draw3d();
 }
 function syncSettings(){$('mk').value=st.mk||'all';$('gas').value=st.gas;$('conc').value=st.conc;$('temp').value=st.temp;$('hmax').value=st.hmax}
 
 $('tb').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(!k)return;
- st.blocks[i][k]=(k==='n'||k==='t')?t.value:(t.value===''?0:+t.value);
- if(k==='t'){renderTable()}update()});
+ st.blocks[i][k]=(k==='n'||k==='t'||k==='zn')?t.value:(t.value===''?0:+t.value);
+ if(k==='t'||k==='zn'){renderTable()}update()});
 $('tb').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;st.blocks.splice(+d.dataset.del,1);renderTable();update()});
 $('addV').onclick=()=>{const mx=Math.max(0,...st.blocks.map(b=>(+b.x||0)+(+b.l||0)));st.blocks.push({n:'אזור חדש',t:'v',l:2,w:3,h:3,x:mx,y:0,z:0});renderTable();update()};
 $('addS').onclick=()=>{st.blocks.push({n:'עמוד',t:'s',l:0.4,w:0.4,h:3,x:0,y:0,z:0});renderTable();update()};
 $('reset').onclick=()=>{st.blocks=sample();renderTable();update()};
 $('gas').onchange=e=>{st.gas=e.target.value;st.conc=defs[st.gas].c;syncSettings();update()};
 $('mk').onchange=e=>{st.mk=e.target.value;update()};
-$('opts').addEventListener('change',e=>{if(e.target.name==='pick'){st.pick=e.target.value;update()}});
+$('opts').addEventListener('change',e=>{const n=e.target.name;if(n==='mode'){st.mode=e.target.value;update()}else if(n.startsWith('pick-')){st.picks=st.picks||{};st.picks[n.slice(5)]=e.target.value;update()}});
 ['conc','temp','hmax'].forEach(k=>$(k).addEventListener('input',e=>{st[k]=+e.target.value;update()}));
 function rooms(){$('roomSel').innerHTML=db.rooms.map(r=>`<option value="${r.id}"${r.id===st.id?' selected':''}>${esc(r.name)}</option>`).join('');$('roomName').value=st.name}
 function switchTo(r){st=r;syncSettings();renderTable();rooms();draw3d.fit=0;update()}
