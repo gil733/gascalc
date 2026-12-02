@@ -130,7 +130,8 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
   <p class="sub">מחירון טלפייר 2026, רכיבי Fike. זו העלות שלך, לפני מע״מ ולפני רווח. המיכל, הגז והנחירים מתעדכנים לפי החישוב והמיכל שנבחר למעלה.</p>
   <div class="warns" id="cwarns" style="margin:0 0 12px"></div>
   <table class="ct"><thead><tr><th>פריט</th><th>מק״ט</th><th>כמות</th><th>מחירון ₪</th><th>אחרי הנחה ₪</th><th>עלות ₪</th></tr></thead><tbody id="ctb"></tbody></table>
-  <div class="tot"><span>עלות ציוד לחדר</span><span id="ctot" class="num"></span></div>
+  <div class="tot" style="font-size:16px;font-weight:500;border-top:1px solid var(--line)"><span>סה״כ לפי מחירון, ללא הנחה</span><span id="clist" class="num"></span></div>
+  <div class="tot" style="margin-top:0"><span>עלות ציוד לחדר, אחרי הנחה</span><span id="ctot" class="num"></span></div>
   <p class="note" id="cvat" style="margin:0"></p>
   <div class="set" style="margin-top:14px;max-width:420px"><label>הנחת טלפייר %<input type="number" id="cdisc" step="1" min="0" max="100"></label><label>עיגול גז כלפי מעלה (ק״ג)<input type="number" id="cround" step="0.1" min="0"></label></div>
   <div class="btns"><button class="pri" id="ccopy">העתק רשימת עלות</button><button id="creset">החזר מחירי מחירון</button><span id="ccopied" class="note" style="align-self:center"></span></div>
@@ -345,6 +346,10 @@ const CITEMS=[
  {k:'s1',n:'שלט ״כיבוי הופעל״ עם צופר',s:'TES-333B',p:361,t:'room',q:1},
  {k:'s2',n:'שלט ״פנה חדר״ עם צופר',s:'TES-333BP',p:361,t:'room',q:1},
  {k:'ab',n:'מפסק לנטרול כיבוי',s:'TPB-AKSA',p:222,t:'room',q:1},
+ {k:'pby',n:'לחצן ניפוץ כתובתי צהוב (הפעלת כיבוי)',s:'TPB-800ASY',p:243,t:'room',q:1},
+ {k:'avs',n:'מגן נגד משחיתים ללחצן הכיבוי',s:'FLAP-AVS',p:281,fix:1,t:'room',q:1},
+ {k:'det',n:'גלאי פוטואלקטרי כתובתי כולל בסיס',s:'TFO-480A',p:220,t:'room',q:2},
+ {k:'adr',n:'מעגל מבוא/מוצא כתובתי תלת ערוצי + קופסת חיבורים',s:'ADR-723',p:376,t:'room',q:1},
  {k:'pan',n:'רכזת SAVER-V ‏127 כתובות + כריזה',s:'SAVER-V',p:9888,t:'proj',q:0},
  {k:'rm',n:'לוח משנה RM-7000',s:'RM-7000',p:2659,t:'proj',q:0}];
 const CP=()=>db.cp||(db.cp={});
@@ -375,18 +380,18 @@ function costUpdate(lines,r){
   if(l.pk&&l.pk.c.mk==='SAFE')w.push(`${l.lab}: נבחר מיכל SAFE, אבל העלות כאן מחושבת לפי רכיבי Fike.`);
   cnt[c.k]=(cnt[c.k]||0)+1;cyls++;nozz+=l.pk&&l.pk.c.noz?l.pk.c.noz:1});
  kgSum=Math.round(kgSum*100)/100;
- let sum=0;const L=[];
+ let sum=0,lsum=0;const L=[];
  CITEMS.forEach((it,i)=>{let q;
   if(it.t==='cyl')q=cnt[it.k]||0;else if(it.t==='gas')q=kgSum;else if(it.t==='per')q=cyls;else if(it.t==='noz')q=nozz;
   else{const v=(st.cq||{})[it.k];q=Math.max(0,v!=null?+v:it.q)}
-  const line=q*netOf(it);sum+=line;
+  const line=q*netOf(it);sum+=line;lsum+=q*priceOf(it);
   const qe=$('cq'+i);if(qe)qe.textContent=it.t==='gas'?f(q,1)+' ק״ג':String(q);
   $('cn'+i).textContent=f(netOf(it));$('cl'+i).textContent=f(line);
   $('ctr'+i).style.display=it.t==='cyl'&&!q?'none':'';
   if(q>0)L.push(`${it.n} | ${it.s} | ${it.t==='gas'?f(q,1)+' ק״ג':q} | ${f(line)} ₪`)});
- $('ctot').textContent=f(sum)+' ₪';$('cvat').textContent=`כולל מע״מ 18%: ${f(sum*1.18)} ₪`;
+ $('ctot').textContent=f(sum)+' ₪';$('clist').textContent=f(lsum)+' ₪';$('cvat').textContent=`כולל מע״מ 18%: ${f(sum*1.18)} ₪`;
  $('cwarns').innerHTML=w.map(t=>`<div class="warn">${t}</div>`).join('');
- costTxt=`עלות ציוד כיבוי – ${st.name} (לפני מע״מ ורווח)\nנפח נטו: ${f(r.net)} מ״ק · גז לחיוב: ${f(kgSum,1)} ק״ג\n\n${L.join('\n')}\n\nסה״כ עלות: ${f(sum)} ₪\nכולל מע״מ: ${f(sum*1.18)} ₪`;
+ costTxt=`עלות ציוד כיבוי – ${st.name} (לפני מע״מ ורווח)\nנפח נטו: ${f(r.net)} מ״ק · גז לחיוב: ${f(kgSum,1)} ק״ג\n\n${L.join('\n')}\n\nסה״כ לפי מחירון (ללא הנחה): ${f(lsum)} ₪\nסה״כ עלות אחרי הנחה: ${f(sum)} ₪\nכולל מע״מ: ${f(sum*1.18)} ₪`;
 }
 $('ctb').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(!k)return;const v=t.value===''?0:+t.value;
  if(t.dataset.f==='p')CP()[k]=v;else{st.cq=st.cq||{};st.cq[k]=v}update()});
