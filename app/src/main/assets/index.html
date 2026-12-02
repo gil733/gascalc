@@ -179,7 +179,10 @@ function boxes(b){
  const P=parentOf(b);if(!P)return [];
  const PL=+P.l||0,PW=+P.w||0,PX=+P.x||0,PY=+P.y||0,PZ=+P.z||0,PH=+P.h||0,q=Math.max(1,Math.round(+b.q||1)),out=[];
  if(b.t==='c'){const l=Math.min(PL,Math.max(0,+b.l||0)),w=Math.min(PW,Math.max(0,+b.w||0));
-  for(let k=0;k<q;k++)out.push({l,w,h:PH,x:PX+(k+1)*PL/(q+1)-l/2,y:PY+PW-w,z:PZ});return out}
+  const hd=b.d===''||b.d==null||!(+b.d>0)?PH:Math.min(PH,+b.d);
+  const sib=st.blocks.filter(c=>c.t==='c'&&parentOf(c)===P),qq=c=>Math.max(1,Math.round(+c.q||1));
+  const N=sib.reduce((t,c)=>t+qq(c),0),i0=sib.slice(0,sib.indexOf(b)).reduce((t,c)=>t+qq(c),0);
+  for(let k=0;k<q;k++)out.push({l,w,h:hd,x:PX+(i0+k+1)*PL/(N+1)-l/2,y:PY+PW-w,z:PZ+PH-hd});return out}
  const d=Math.min(PH,Math.max(0,+b.d||0)),bw=Math.max(0,+b.bw||0),z=PZ+PH-d,span=b.dir==='x'?PW:PL,len=b.dir==='x'?PL:PW;
  const bwc=Math.min(bw,span);
  for(let k=0;k<q;k++){let o=q>1||b.off===''||b.off==null?(k+1)*span/(q+1)-bwc/2:Math.min(span-bwc,Math.max(0,+b.off||0));
@@ -194,7 +197,7 @@ function cells(b,i){
  if(!isAuto(b))return `<td class="c-zn" data-l="אזור הגנה"><select data-i="${i}" data-k="zn">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}"${(b.zn||'room')===k?' selected':''}>${v}</option>`).join('')}</select></td>`+FIELDS.map(([k,l])=>`<td data-l="${l}">${num(i,k,b[k])}</td>`).join('');
  const P=parentOf(b),vs=st.blocks.filter(v=>v.t==='v');
  const par=`<td class="c-zn" data-l="אזור הגנה">${ZONES[zOf(b)]}</td><td data-l="באיזה חלל" colspan="2" class="c-par"><select data-i="${i}" data-k="p">${vs.map(v=>`<option value="${v.id}"${P&&v.id==P.id?' selected':''}>${esc(v.n)}</option>`).join('')}</select></td>`;
- if(b.t==='c')return par+`<td data-l="רוחב">${num(i,'l',b.l)}</td><td data-l="עומק">${num(i,'w',b.w)}</td><td data-l="גובה">לפי החלל</td><td data-l="כמות">${num(i,'q',b.q||1)}</td>`;
+ if(b.t==='c')return par+`<td data-l="רוחב">${num(i,'l',b.l)}</td><td data-l="עומק">${num(i,'w',b.w)}</td><td data-l="ירידה מהתקרה">${num(i,'d',b.d??'').replace('<input','<input placeholder="עד הרצפה"')}</td><td data-l="כמות">${num(i,'q',b.q||1)}</td>`;
  return `<td class="c-zn" data-l="אזור הגנה">${ZONES[zOf(b)]}</td>
  <td data-l="באיזה חלל" colspan="2" class="c-par"><select data-i="${i}" data-k="p">${vs.map(v=>`<option value="${v.id}"${P&&v.id==P.id?' selected':''}>${esc(v.n)}</option>`).join('')}</select></td>
  <td data-l="כיוון הקורה"><select data-i="${i}" data-k="dir"><option value="x"${b.dir==='x'?' selected':''}>ציר X</option><option value="y"${b.dir!=='x'?' selected':''}>ציר Y</option></select></td>
@@ -348,10 +351,10 @@ $('tb').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset
  if(k==='t'){const g=geom(b),nt=t.value;
   const P0=b.t==='v'?st.blocks.find(v=>v.t==='v'&&v!==b):parentOf(b);
   if(nt==='b'&&b.t!=='b')Object.assign(b,{p:P0?P0.id:0,dir:'y',bw:0.3,d:0.5,off:'',q:1});
-  else if(nt==='c'&&b.t!=='c')Object.assign(b,{p:P0?P0.id:0,l:Math.min(+g.l||0.4,1)||0.4,w:Math.min(+g.w||0.4,1)||0.4,q:1});
+  else if(nt==='c'&&b.t!=='c')Object.assign(b,{p:P0?P0.id:0,l:Math.min(+g.l||0.4,1)||0.4,w:Math.min(+g.w||0.4,1)||0.4,q:1,d:''});
   else if(isAuto(b)&&!(nt==='b'||nt==='c'))Object.assign(b,{l:g.l,w:g.w,h:g.h,x:g.x,y:g.y,z:g.z,zn:zOf(b)});
   b.t=nt;renderTable();update();return}
- b[k]=(k==='n'||k==='zn'||k==='dir')?t.value:(t.value===''?(k==='off'?'':0):+t.value);
+ b[k]=(k==='n'||k==='zn'||k==='dir')?t.value:(t.value===''?(k==='off'||(k==='d'&&b.t==='c')?'':0):+t.value);
  if(k==='zn'||k==='p'){renderTable()}update()});
 $('tb').addEventListener('change',e=>{if(e.target.dataset.k==='n')renderTable()});
 $('tb').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;st.blocks.splice(+d.dataset.del,1);renderTable();update()});
