@@ -25,6 +25,7 @@ h2{font-size:20px;margin:0 0 12px}
 .top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}
 .fig{position:relative;min-height:380px;background:var(--panel);border-radius:14px;overflow:hidden;touch-action:none;cursor:grab}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.topv{position:absolute;top:8px;inset-inline-end:8px;min-height:40px;font-size:14px;background:var(--bg)}
 .hint{position:absolute;bottom:8px;inset-inline-start:10px;font-size:13px;color:var(--mut);pointer-events:none}
 .res{background:var(--ink);color:var(--bg);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
 .big{font-size:clamp(40px,7vw,60px);font-weight:800;line-height:1;white-space:nowrap}
@@ -87,7 +88,7 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
   <p class="sub">כל גוש הוא אזור עם גובה תקרה אחד. מוסיפים חללים ומורידים עמודים וקורות. המודל מתעדכן תוך כדי הקלדה.</p>
 
   <div class="top">
-    <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint">גרירה לסיבוב · גלגלת או צביטה לזום</div></div>
+    <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint">גרירה לסיבוב · גלגלת או צביטה לזום</div><button class="topv" id="topv">מבט מלמעלה</button></div>
     <div class="res" id="res"></div>
   </div>
   <div class="warns" id="warns"></div>
@@ -107,7 +108,7 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
     <button id="reset">דוגמה מחדש</button>
   </div>
   <p class="note"><b>קורה:</b> בוחרים באיזה חלל היא, לאיזה כיוון היא עוברת, הרוחב שלה, כמה היא יורדת מהתקרה, והמרחק מהקיר. האורך והגובה מחושבים לבד: הקורה עוברת לכל אורך החלל וצמודה לתקרה שלו.</p>
-  <p class="note">מידות במטרים. "מיקום" הוא המרחק מהפינה של החדר וקובע רק את הציור. "גובה בסיס" הוא הגובה שבו הגוש מתחיל, למשל 2.8 לחלל מעל תקרה אקוסטית או 0.6- לרצפה צפה. גושים חופפים נספרים פעמיים, לכן מחלקים את החדר בלי חפיפות. "אזור הגנה" קובע לאיזה חלל שייך הגוש: חלל החדר, מעל תקרה אקוסטית או רצפה צפה. כל אזור מקבל חישוב משלו.</p>
+  <p class="note">מידות במטרים. "מיקום" הוא המרחק מהפינה של החדר וקובע רק את הציור. "גובה בסיס" הוא הגובה שבו הגוש מתחיל, למשל 2.8 לחלל מעל תקרה אקוסטית או 0.6- לרצפה צפה. גושים חופפים נספרים פעמיים, לכן מחלקים את החדר בלי חפיפות. "אזור הגנה" קובע לאיזה חלל שייך הגוש: חלל החדר, מעל תקרה אקוסטית או רצפה צפה. כל אזור מקבל חישוב משלו. קירות כל חלל מסומנים בציור באותיות A–D. ב"מבט מלמעלה" קיר A למעלה, B מימין, C למטה ו-D משמאל. עמוד ממקמים לפי קיר ומרחק, והמרחק נמדד מקיר D (לקירות A ו-C) או מקיר A (לקירות B ו-D).</p>
 </div>
 
 <div class="band">
@@ -182,7 +183,16 @@ function boxes(b){
   const hd=b.d===''||b.d==null||!(+b.d>0)?PH:Math.min(PH,+b.d);
   const sib=st.blocks.filter(c=>c.t==='c'&&parentOf(c)===P),qq=c=>Math.max(1,Math.round(+c.q||1));
   const N=sib.reduce((t,c)=>t+qq(c),0),i0=sib.slice(0,sib.indexOf(b)).reduce((t,c)=>t+qq(c),0);
-  for(let k=0;k<q;k++)out.push({l,w,h:hd,x:PX+(i0+k+1)*PL/(N+1)-l/2,y:PY+PW-w,z:PZ+PH-hd});return out}
+  const wl=b.wall||'',along=Math.max(0,+b.l||0),pro=Math.max(0,+b.w||0),cl=(v,lo,hi)=>Math.min(Math.max(v,lo),Math.max(lo,hi));
+  if(!wl){for(let k=0;k<q;k++)out.push({l,w,h:hd,x:PX+(i0+k+1)*PL/(N+1)-l/2,y:PY+PW-w,z:PZ+PH-hd});return out}
+  if(wl==='in'){const L=Math.min(PL,along),Wd=Math.min(PW,pro);
+   for(let k=0;k<q;k++)out.push({l:L,w:Wd,h:hd,x:PX+cl((+b.pos||0)+k*(L+0.5),0,PL-L),y:PY+cl(+b.pos2||0,0,PW-Wd),z:PZ+PH-hd});return out}
+  const onX=wl==='A'||wl==='C',span=onX?PL:PW,L=Math.min(span,along),Pr=Math.min(onX?PW:PL,pro);
+  const hasPos=!(b.pos===''||b.pos==null);
+  for(let k=0;k<q;k++){const o=hasPos&&q===1?cl(+b.pos,0,span-L):(k+1)*span/(q+1)-L/2;
+   out.push(wl==='A'?{l:L,w:Pr,x:PX+o,y:PY}:wl==='C'?{l:L,w:Pr,x:PX+o,y:PY+PW-Pr}:wl==='D'?{l:Pr,w:L,x:PX,y:PY+o}:{l:Pr,w:L,x:PX+PL-Pr,y:PY+o});
+   Object.assign(out[k],{h:hd,z:PZ+PH-hd})}
+  return out}
  const d=Math.min(PH,Math.max(0,+b.d||0)),bw=Math.max(0,+b.bw||0),z=PZ+PH-d,span=b.dir==='x'?PW:PL,len=b.dir==='x'?PL:PW;
  const bwc=Math.min(bw,span);
  for(let k=0;k<q;k++){let o=q>1||b.off===''||b.off==null?(k+1)*span/(q+1)-bwc/2:Math.min(span-bwc,Math.max(0,+b.off||0));
@@ -197,11 +207,13 @@ function cells(b,i){
  if(!isAuto(b))return `<td class="c-zn" data-l="אזור הגנה"><select data-i="${i}" data-k="zn">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}"${(b.zn||'room')===k?' selected':''}>${v}</option>`).join('')}</select></td>`+FIELDS.map(([k,l])=>`<td data-l="${l}">${num(i,k,b[k])}</td>`).join('');
  const P=parentOf(b),vs=st.blocks.filter(v=>v.t==='v');
  const par=`<td class="c-zn" data-l="אזור הגנה">${ZONES[zOf(b)]}</td><td data-l="באיזה חלל" colspan="2" class="c-par"><select data-i="${i}" data-k="p">${vs.map(v=>`<option value="${v.id}"${P&&v.id==P.id?' selected':''}>${esc(v.n)}</option>`).join('')}</select></td>`;
- if(b.t==='c')return par+`<td data-l="רוחב">${num(i,'l',b.l)}</td><td data-l="עומק">${num(i,'w',b.w)}</td><td data-l="ירידה מהתקרה">${num(i,'d',b.d??'').replace('<input','<input placeholder="עד הרצפה"')}</td><td data-l="כמות">${num(i,'q',b.q||1)}</td>`;
+ if(b.t==='c'){const wl=b.wall||'';return par+`<td data-l="צמוד לקיר"><select data-i="${i}" data-k="wall">${[['','אוטומטי'],['A','קיר A'],['B','קיר B'],['C','קיר C'],['D','קיר D'],['in','באמצע החדר']].map(([v,t])=>`<option value="${v}"${wl===v?' selected':''}>${t}</option>`).join('')}</select></td>`+
+ (wl==='in'?`<td data-l="מרחק מקיר D">${num(i,'pos',b.pos??0)}</td><td data-l="מרחק מקיר A">${num(i,'pos2',b.pos2??0)}</td>`:wl?`<td data-l="${wl==='A'||wl==='C'?'מרחק מקיר D':'מרחק מקיר A'}">${num(i,'pos',b.pos??'').replace('<input','<input placeholder="אמצע"')}</td>`:'')+
+ `<td data-l="${wl&&wl!=='in'?'רוחב לאורך הקיר':'רוחב (A↔C)'}">${num(i,'l',b.l)}</td><td data-l="${wl&&wl!=='in'?'בליטה מהקיר':'עומק (D↔B)'}">${num(i,'w',b.w)}</td><td data-l="ירידה מהתקרה">${num(i,'d',b.d??'').replace('<input','<input placeholder="עד הרצפה"')}</td><td data-l="כמות">${num(i,'q',b.q||1)}</td>`}
  return `<td class="c-zn" data-l="אזור הגנה">${ZONES[zOf(b)]}</td>
  <td data-l="באיזה חלל" colspan="2" class="c-par"><select data-i="${i}" data-k="p">${vs.map(v=>`<option value="${v.id}"${P&&v.id==P.id?' selected':''}>${esc(v.n)}</option>`).join('')}</select></td>
- <td data-l="כיוון הקורה"><select data-i="${i}" data-k="dir"><option value="x"${b.dir==='x'?' selected':''}>ציר X</option><option value="y"${b.dir!=='x'?' selected':''}>ציר Y</option></select></td>
- <td data-l="רוחב קורה">${num(i,'bw',b.bw)}</td><td data-l="ירידה מהתקרה">${num(i,'d',b.d)}</td><td data-l="מרחק מהקיר">${num(i,'off',b.off??'').replace('<input','<input placeholder="אוטומטי"')}</td><td data-l="כמות">${num(i,'q',b.q||1)}</td>`;
+ <td data-l="כיוון הקורה"><select data-i="${i}" data-k="dir"><option value="x"${b.dir==='x'?' selected':''}>מקביל לקיר A</option><option value="y"${b.dir!=='x'?' selected':''}>מקביל לקיר D</option></select></td>
+ <td data-l="רוחב קורה">${num(i,'bw',b.bw)}</td><td data-l="ירידה מהתקרה">${num(i,'d',b.d)}</td><td data-l="${b.dir==='x'?'מרחק מקיר A':'מרחק מקיר D'}">${num(i,'off',b.off??'').replace('<input','<input placeholder="אוטומטי"')}</td><td data-l="כמות">${num(i,'q',b.q||1)}</td>`;
 }
 
 const FIELDS=[['l','אורך X'],['w','רוחב Y'],['h','גובה'],['x','מיקום X'],['y','מיקום Y'],['z','גובה בסיס']];
@@ -354,8 +366,8 @@ $('tb').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset
   else if(nt==='c'&&b.t!=='c')Object.assign(b,{p:P0?P0.id:0,l:Math.min(+g.l||0.4,1)||0.4,w:Math.min(+g.w||0.4,1)||0.4,q:1,d:''});
   else if(isAuto(b)&&!(nt==='b'||nt==='c'))Object.assign(b,{l:g.l,w:g.w,h:g.h,x:g.x,y:g.y,z:g.z,zn:zOf(b)});
   b.t=nt;renderTable();update();return}
- b[k]=(k==='n'||k==='zn'||k==='dir')?t.value:(t.value===''?(k==='off'||(k==='d'&&b.t==='c')?'':0):+t.value);
- if(k==='zn'||k==='p'){renderTable()}update()});
+ b[k]=(k==='n'||k==='zn'||k==='dir'||k==='wall')?t.value:(t.value===''?(k==='off'||k==='pos'||(k==='d'&&b.t==='c')?'':0):+t.value);
+ if(k==='zn'||k==='p'||k==='wall'||k==='dir'){renderTable()}update()});
 $('tb').addEventListener('change',e=>{if(e.target.dataset.k==='n')renderTable()});
 $('tb').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;st.blocks.splice(+d.dataset.del,1);renderTable();update()});
 $('addV').onclick=()=>{const mx=Math.max(0,...st.blocks.map(b=>(+b.x||0)+(+b.l||0)));st.blocks.push({id:nextId(),n:'אזור חדש',t:'v',l:2,w:3,h:3,x:mx,y:0,z:0});renderTable();update()};
@@ -469,7 +481,7 @@ function init3d(){
 }
 function draw3d(){
  if(!R)return;
- while(group.children.length){const c=group.children.pop();c.geometry&&c.geometry.dispose();c.material&&c.material.dispose()}
+ while(group.children.length){const c=group.children.pop();c.geometry&&c.geometry.dispose();if(c.material){c.material.map&&c.material.map.dispose();c.material.dispose()}}
  const vs=st.blocks;if(!vs.length){render();return}
  let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
  vs.forEach((b,i)=>boxes(b).forEach(G=>{const l=+G.l||0,w=+G.w||0,h=+G.h||0,x=+G.x||0,y=+G.y||0,z=+G.z||0;if(!l||!w||!h)return;
@@ -480,6 +492,11 @@ function draw3d(){
   const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:colorOf(b,i)}));e.position.copy(m.position);group.add(e);
   mn=[Math.min(mn[0],x),Math.min(mn[1],z),Math.min(mn[2],y)];mx=[Math.max(mx[0],x+l),Math.max(mx[1],z+h),Math.max(mx[2],y+w)]}));
  if(mn[0]>1e8){render();return}
+ const lab=(t,x,y,z,sz,col)=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle=col;g.beginPath();g.arc(64,64,58,0,7);g.fill();g.fillStyle='#fff';g.font='bold 76px Heebo,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,64,70);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));sp.position.set(x,z,y);sp.scale.set(sz,sz,1);sp.renderOrder=9;group.add(sp)};
+ const vv=vs.filter(b=>b.t==='v'),one=vv.length===1;
+ vv.forEach((b,i)=>{const x=+b.x||0,y=+b.y||0,l=+b.l||0,w=+b.w||0,zt=(+b.z||0)+(+b.h||0),sz=Math.max(0.35,Math.min(0.7,Math.min(l,w)*0.22)),o=sz*0.75,col=COLS[st.blocks.indexOf(b)%COLS.length];
+  lab('A',x+l/2,y-o,zt,sz,col);lab('B',x+l+o,y+w/2,zt,sz,col);lab('C',x+l/2,y+w+o,zt,sz,col);lab('D',x-o,y+w/2,zt,sz,col)});
  const sx=mx[0]-mn[0],sz=mx[2]-mn[2],size=Math.max(sx,sz,mx[1]-mn[1],1);
  const gs=Math.ceil(Math.max(sx,sz))+2;const grid=new THREE.GridHelper(gs,gs,0x8899a6,0x8899a6);grid.material.transparent=true;grid.material.opacity=0.35;
  grid.position.set(mn[0]+sx/2,0,mn[2]+sz/2);group.add(grid);
@@ -490,6 +507,8 @@ function draw3d(){
 function render(){if(!R)return;const W=fig.clientWidth,H=fig.clientHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
  cam.position.set(center.x+dist*Math.sin(ph)*Math.sin(th),center.y+dist*Math.cos(ph),center.z+dist*Math.sin(ph)*Math.cos(th));cam.lookAt(center);R.render(scene,cam)}
 
+$('topv').addEventListener('pointerdown',e=>e.stopPropagation());
+$('topv').onclick=()=>{const top=ph<0.2;th=top?0.8:0;ph=top?1.0:0.02;$('topv').textContent=top?'מבט מלמעלה':'מבט תלת-ממד';render()};
 syncSettings();renderTable();renderCost();rooms();init3d();update();
 }
 </script>
