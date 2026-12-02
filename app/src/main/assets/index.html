@@ -72,7 +72,7 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
  thead{display:none}tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
  td{border:0;padding:0}td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut)}
  td.c-name{grid-column:span 4}td.c-type{grid-column:span 2}td.c-zn{grid-column:span 2}td.c-vol{grid-column:span 1;align-self:end}td.c-del{align-self:end}
- td.c-sw{display:none}
+ td.c-sw{display:none}td.c-par{grid-column:span 2}
 }
 </style>
 </head>
@@ -101,9 +101,11 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
   </table>
   <div class="btns">
     <button class="pri" id="addV">+ חלל</button>
-    <button id="addS">+ הפחתה (עמוד/קורה)</button>
+    <button id="addB">+ קורה</button>
+    <button id="addS">+ עמוד / הפחתה</button>
     <button id="reset">דוגמה מחדש</button>
   </div>
+  <p class="note"><b>קורה:</b> בוחרים באיזה חלל היא, לאיזה כיוון היא עוברת, הרוחב שלה, כמה היא יורדת מהתקרה, והמרחק מהקיר. האורך והגובה מחושבים לבד: הקורה עוברת לכל אורך החלל וצמודה לתקרה שלו.</p>
   <p class="note">מידות במטרים. "מיקום" הוא המרחק מהפינה של החדר וקובע רק את הציור. "גובה בסיס" הוא הגובה שבו הגוש מתחיל, למשל 2.8 לחלל מעל תקרה אקוסטית או 0.6- לרצפה צפה. גושים חופפים נספרים פעמיים, לכן מחלקים את החדר בלי חפיפות. "אזור הגנה" קובע לאיזה חלל שייך הגוש: חלל החדר, מעל תקרה אקוסטית או רצפה צפה. כל אזור מקבל חישוב משלו.</p>
 </div>
 
@@ -150,10 +152,10 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
 {
 const COLS=['#2e6f8e','#3f8f6b','#7a5fa8','#b07a1e','#2f8fa3','#5b7f2a','#9a4f7a','#476f9e'];
 const sample=()=>[
- {n:'אזור ראשי',t:'v',l:4,w:4,h:3.4,x:0,y:0,z:0},
+ {id:1,n:'אזור ראשי',t:'v',l:4,w:4,h:3.4,x:0,y:0,z:0},
  {n:'אזור תקרה מונמכת',t:'v',l:2.5,w:4,h:2.8,x:4,y:0,z:0},
  {n:'עמוד',t:'s',l:0.4,w:0.4,h:3.4,x:3.6,y:1.8,z:0},
- {n:'קורה',t:'s',l:0.3,w:4,h:0.5,x:3.7,y:0,z:2.9}
+ {n:'קורה',t:'b',p:1,dir:'y',bw:0.3,d:0.5,off:3.7}
 ];
 const defs={fm:{c:7,lab:'FM-200',a:0.1269,b:0.000513,noael:9},nv:{c:4.5,lab:'Novec 1230',a:0.0664,b:0.000274,noael:10}};
 const AB=window.Android;
@@ -166,27 +168,43 @@ const save=()=>{st.updated=new Date().toISOString();db.cur=st.id;const t=JSON.st
 const $=id=>document.getElementById(id);
 const f=(v,d=2)=>Number(v).toLocaleString('he-IL',{minimumFractionDigits:d,maximumFractionDigits:d});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const vol=b=>Math.max(0,+b.l||0)*Math.max(0,+b.w||0)*Math.max(0,+b.h||0);
-const colorOf=(b,i)=>b.t==='s'?'#d7261e':COLS[i%COLS.length];
+const isSub=b=>b.t!=='v';
+const nextId=()=>Math.max(0,...st.blocks.map(b=>+b.id||0))+1;
+const ensureIds=()=>st.blocks.forEach(b=>{if(!b.id)b.id=nextId()});
+const parentOf=b=>st.blocks.find(v=>v.t==='v'&&v.id==b.p)||st.blocks.find(v=>v.t==='v');
+function geom(b){if(b.t!=='b')return b;const P=parentOf(b);if(!P)return {l:0,w:0,h:0,x:0,y:0,z:0};
+ const d=Math.max(0,+b.d||0),bw=Math.max(0,+b.bw||0),off=+b.off||0,z=(+P.z||0)+(+P.h||0)-d;
+ return b.dir==='x'?{l:+P.l||0,w:bw,h:d,x:+P.x||0,y:(+P.y||0)+off,z}:{l:bw,w:+P.w||0,h:d,x:(+P.x||0)+off,y:+P.y||0,z}}
+const vol=b=>{const g=geom(b);return Math.max(0,+g.l||0)*Math.max(0,+g.w||0)*Math.max(0,+g.h||0)};
+const colorOf=(b,i)=>isSub(b)?'#d7261e':COLS[i%COLS.length];
+const num=(i,k,v)=>`<input type="number" inputmode="decimal" step="0.05" data-i="${i}" data-k="${k}" value="${v}">`;
+function cells(b,i){
+ if(b.t!=='b')return `<td class="c-zn" data-l="אזור הגנה"><select data-i="${i}" data-k="zn">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}"${(b.zn||'room')===k?' selected':''}>${v}</option>`).join('')}</select></td>`+FIELDS.map(([k,l])=>`<td data-l="${l}">${num(i,k,b[k])}</td>`).join('');
+ const P=parentOf(b),vs=st.blocks.filter(v=>v.t==='v');
+ return `<td class="c-zn" data-l="אזור הגנה">${ZONES[zOf(b)]}</td>
+ <td data-l="באיזה חלל" colspan="2" class="c-par"><select data-i="${i}" data-k="p">${vs.map(v=>`<option value="${v.id}"${P&&v.id==P.id?' selected':''}>${esc(v.n)}</option>`).join('')}</select></td>
+ <td data-l="כיוון"><select data-i="${i}" data-k="dir"><option value="x"${b.dir==='x'?' selected':''}>לאורך X</option><option value="y"${b.dir!=='x'?' selected':''}>לאורך Y</option></select></td>
+ <td data-l="רוחב קורה">${num(i,'bw',b.bw)}</td><td data-l="ירידה מהתקרה">${num(i,'d',b.d)}</td><td data-l="מרחק מהקיר">${num(i,'off',b.off)}</td>`;
+}
 
 const FIELDS=[['l','אורך X'],['w','רוחב Y'],['h','גובה'],['x','מיקום X'],['y','מיקום Y'],['z','גובה בסיס']];
 function renderTable(){
+ ensureIds();
  $('tb').innerHTML=st.blocks.map((b,i)=>`<tr>
   <td class="c-sw"><span class="sw" style="background:${colorOf(b,i)}"></span></td>
   <td class="c-name" data-l="שם"><input data-i="${i}" data-k="n" value="${esc(b.n)}"></td>
-  <td class="c-type" data-l="סוג"><select data-i="${i}" data-k="t"><option value="v"${b.t==='v'?' selected':''}>חלל (+)</option><option value="s"${b.t==='s'?' selected':''}>הפחתה (−)</option></select></td>
-  <td class="c-zn" data-l="אזור הגנה"><select data-i="${i}" data-k="zn">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}"${(b.zn||'room')===k?' selected':''}>${v}</option>`).join('')}</select></td>
-  ${FIELDS.map(([k,l])=>`<td data-l="${l}"><input type="number" inputmode="decimal" step="0.05" data-i="${i}" data-k="${k}" value="${b[k]}"></td>`).join('')}
-  <td class="c-vol vol" data-l="נפח" id="v${i}">${b.t==='s'?'−':''}${f(vol(b))}</td>
+  <td class="c-type" data-l="סוג"><select data-i="${i}" data-k="t"><option value="v"${b.t==='v'?' selected':''}>חלל (+)</option><option value="s"${b.t==='s'?' selected':''}>עמוד/הפחתה (−)</option><option value="b"${b.t==='b'?' selected':''}>קורה (−)</option></select></td>
+  ${cells(b,i)}
+  <td class="c-vol vol" data-l="נפח" id="v${i}">${isSub(b)?'−':''}${f(vol(b))}</td>
   <td class="c-del"><button class="del" data-del="${i}" aria-label="מחק גוש">×</button></td></tr>`).join('');
 }
 const ZONES={room:'חלל החדר',ceil:'מעל תקרה אקוסטית',floor:'רצפה צפה'};
-const zOf=b=>b.zn||'room';
+const zOf=b=>b.t==='b'?((parentOf(b)||{}).zn||'room'):(b.zn||'room');
 function calc(zn){
  const g=defs[st.gas],T=+st.temp,C=+st.conc;
  const bl=st.blocks.filter(b=>zn==null||zOf(b)===zn);
  const gross=bl.filter(b=>b.t==='v').reduce((s,b)=>s+vol(b),0);
- const sub=bl.filter(b=>b.t==='s').reduce((s,b)=>s+vol(b),0);
+ const sub=bl.filter(isSub).reduce((s,b)=>s+vol(b),0);
  const net=Math.max(0,gross-sub);
  const S=g.a+g.b*T;
  const W=C>0&&C<100?net/S*C/(100-C):0;
@@ -300,8 +318,8 @@ function update(){
   if(l.pk&&l.pk.ac>r.g.noael)w.push(`${l.lab}: הריכוז בפועל (${f(l.pk.ac,2)}%) גבוה מסף NOAEL של ${r.g.lab} ‏(${r.g.noael}%).`)});
  if(r.sub>r.gross*0.15)w.push('ההפחתות הן יותר מ-15% מהנפח. כדאי לוודא שמורידים רק עצמים קבועים ואטומים.');
  $('warns').innerHTML=w.map(t=>`<div class="warn">${t}</div>`).join('');
- st.blocks.forEach((b,i)=>{const e=$('v'+i);if(e)e.textContent=(b.t==='s'?'−':'')+f(vol(b))});
- const L=st.blocks.map((b,i)=>`${i+1}. ${b.n} (${b.t==='s'?'הפחתה':'חלל'}${multiZ?', '+ZONES[zOf(b)]:''}): ${f(b.l)}×${f(b.w)}×${f(b.h)} = ${b.t==='s'?'−':''}${f(vol(b))} מ״ק`).join('\n');
+ st.blocks.forEach((b,i)=>{const e=$('v'+i);if(e)e.textContent=(isSub(b)?'−':'')+f(vol(b))});
+ const L=st.blocks.map((b,i)=>{const g=geom(b);return `${i+1}. ${b.n} (${b.t==='b'?'קורה':b.t==='s'?'הפחתה':'חלל'}${multiZ?', '+ZONES[zOf(b)]:''}): ${f(g.l)}×${f(g.w)}×${f(g.h)} = ${isSub(b)?'−':''}${f(vol(b))} מ״ק`}).join('\n');
  const Ztxt=multiZ?'\n'+A.Z.map(z=>`${ZONES[z.zn]}: ${f(z.r.net,2)} מ״ק, ${f(z.r.W,2)} ק״ג, גובה עד ${f(z.r.top)} מ׳`).join('\n'):'';
  const Ctxt=lines.map(l=>`\nמיכל${multiZ?' – '+l.lab:''}: ${l.txt}${l.pk&&l.pk.c.pn?` (${strip(l.pk.c.pn)})`:''}${l.pk?`\nריכוז בפועל: ${f(l.pk.ac,2)}%\n`+l.pk.c.det.map(d=>'• '+strip(d)).join('\n'):''}${l.z&&l.z.eng?'\n'+strip(l.z.eng):''}`).join('\n');
  $('sum').textContent=`חישוב נפח וכמות גז – ${st.name}\nתאריך: ${new Date().toLocaleDateString('he-IL')}\n${L}\n\nנפח ברוטו: ${f(r.gross)} מ״ק\nהפחתות: ${f(r.sub)} מ״ק\nנפח נטו: ${f(r.net)} מ״ק${Ztxt}\nגז: ${r.g.lab}, ריכוז ${f(r.C,1)}%, טמפ׳ ${f(r.T,0)}°C, ‏S=${r.S.toFixed(4)}\nכמות נדרשת: ${f(r.W,2)} ק״ג${A.useCombo?'\nתצורה: מיכל אחד עם נחיר לכל אזור':''}\n${Ctxt}\nגובה מרבי בחדר: ${f(r.top)} מ׳`;
@@ -309,12 +327,18 @@ function update(){
 }
 function syncSettings(){$('mk').value=st.mk||'all';$('gas').value=st.gas;$('conc').value=st.conc;$('temp').value=st.temp;$('hmax').value=st.hmax}
 
-$('tb').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(!k)return;
- st.blocks[i][k]=(k==='n'||k==='t'||k==='zn')?t.value:(t.value===''?0:+t.value);
- if(k==='t'||k==='zn'){renderTable()}update()});
+$('tb').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(!k)return;const b=st.blocks[i];
+ if(k==='t'){const g=geom(b),nt=t.value;
+  if(nt==='b'&&b.t!=='b'){const P=st.blocks.find(v=>v.t==='v'&&v!==b);Object.assign(b,{p:P?P.id:0,dir:'y',bw:0.3,d:0.5,off:1})}
+  else if(b.t==='b'&&nt!=='b')Object.assign(b,{l:g.l,w:g.w,h:g.h,x:g.x,y:g.y,z:g.z,zn:zOf(b)});
+  b.t=nt;renderTable();update();return}
+ b[k]=(k==='n'||k==='zn'||k==='dir')?t.value:(t.value===''?0:+t.value);
+ if(k==='zn'||k==='p'){renderTable()}update()});
+$('tb').addEventListener('change',e=>{if(e.target.dataset.k==='n')renderTable()});
 $('tb').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;st.blocks.splice(+d.dataset.del,1);renderTable();update()});
-$('addV').onclick=()=>{const mx=Math.max(0,...st.blocks.map(b=>(+b.x||0)+(+b.l||0)));st.blocks.push({n:'אזור חדש',t:'v',l:2,w:3,h:3,x:mx,y:0,z:0});renderTable();update()};
-$('addS').onclick=()=>{st.blocks.push({n:'עמוד',t:'s',l:0.4,w:0.4,h:3,x:0,y:0,z:0});renderTable();update()};
+$('addV').onclick=()=>{const mx=Math.max(0,...st.blocks.map(b=>(+b.x||0)+(+b.l||0)));st.blocks.push({id:nextId(),n:'אזור חדש',t:'v',l:2,w:3,h:3,x:mx,y:0,z:0});renderTable();update()};
+$('addS').onclick=()=>{st.blocks.push({id:nextId(),n:'עמוד',t:'s',l:0.4,w:0.4,h:3,x:0,y:0,z:0});renderTable();update()};
+$('addB').onclick=()=>{const P=st.blocks.find(v=>v.t==='v');st.blocks.push({id:nextId(),n:'קורה',t:'b',p:P?P.id:0,dir:'y',bw:0.3,d:0.5,off:1});renderTable();update()};
 $('reset').onclick=()=>{st.blocks=sample();renderTable();update()};
 $('gas').onchange=e=>{st.gas=e.target.value;st.conc=defs[st.gas].c;syncSettings();update()};
 $('mk').onchange=e=>{st.mk=e.target.value;update()};
@@ -425,8 +449,8 @@ function draw3d(){
  while(group.children.length){const c=group.children.pop();c.geometry&&c.geometry.dispose();c.material&&c.material.dispose()}
  const vs=st.blocks;if(!vs.length){render();return}
  let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
- vs.forEach((b,i)=>{const l=+b.l||0,w=+b.w||0,h=+b.h||0,x=+b.x||0,y=+b.y||0,z=+b.z||0;if(!l||!w||!h)return;
-  const s=b.t==='s';
+ vs.forEach((b,i)=>{const G=geom(b),l=+G.l||0,w=+G.w||0,h=+G.h||0,x=+G.x||0,y=+G.y||0,z=+G.z||0;if(!l||!w||!h)return;
+  const s=isSub(b);
   const geo=new THREE.BoxGeometry(l,h,w);
   const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:colorOf(b,i),transparent:true,opacity:s?0.85:0.32,depthWrite:s}));
   m.position.set(x+l/2,z+h/2,y+w/2);group.add(m);
