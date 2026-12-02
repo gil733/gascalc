@@ -61,6 +61,12 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
 .modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.mode{display:flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;color:var(--ink);font-size:15px;cursor:pointer;position:relative}.mode.on{border-color:var(--red);font-weight:700}.mode input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0}
 .roomsbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;padding-bottom:0}
 @media(max-width:700px){.roomsbar{grid-template-columns:minmax(0,1fr)}}
+.ct td input{min-height:40px;padding:6px}
+.num{direction:ltr;text-align:left;white-space:nowrap}
+.tot{display:flex;justify-content:space-between;gap:10px;font-size:20px;font-weight:800;padding:12px 0 4px;border-top:2px solid var(--ink);margin-top:8px}
+.ct .pj{font-size:12px;color:var(--mut);font-weight:500}
+.fx{color:var(--red);font-size:12px;font-weight:700;white-space:nowrap}.ct input.fxi{color:var(--red);font-weight:700}
+@media(max-width:700px){.ct tr{grid-template-columns:repeat(3,minmax(0,1fr))!important}.ct td.c-it{grid-column:1/-1!important;font-weight:700}}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.fig{min-height:300px}}
 @media(max-width:700px){
  thead{display:none}tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -117,6 +123,18 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
   <h2>מיכלים מתאימים</h2>
   <div id="opts"></div>
   <p class="note">מוצגים רק פתרונות של מיכל אחד. מוצגים מיכלים שהנפח הנטו נמצא בטווח נפח הכיבוי שלהם לפי טופס ההרצה, וכמות הגז הנדרשת לא עוברת את המילוי המרבי. הנתונים מטפסי ההרצה של טלפייר: Fike Impulse (מדריך Fike ‏06-542 Rev.4) ו-SAFE ‏(TFN-200 Rev.A).</p>
+</div>
+
+<div class="band">
+  <h2>עלות ציוד לחדר</h2>
+  <p class="sub">מחירון טלפייר 2026, רכיבי Fike. זו העלות שלך, לפני מע״מ ולפני רווח. המיכל, הגז והנחירים מתעדכנים לפי החישוב והמיכל שנבחר למעלה.</p>
+  <div class="warns" id="cwarns" style="margin:0 0 12px"></div>
+  <table class="ct"><thead><tr><th>פריט</th><th>מק״ט</th><th>כמות</th><th>מחירון ₪</th><th>אחרי הנחה ₪</th><th>עלות ₪</th></tr></thead><tbody id="ctb"></tbody></table>
+  <div class="tot"><span>עלות ציוד לחדר</span><span id="ctot" class="num"></span></div>
+  <p class="note" id="cvat" style="margin:0"></p>
+  <div class="set" style="margin-top:14px;max-width:420px"><label>הנחת טלפייר %<input type="number" id="cdisc" step="1" min="0" max="100"></label><label>עיגול גז כלפי מעלה (ק״ג)<input type="number" id="cround" step="0.1" min="0"></label></div>
+  <div class="btns"><button class="pri" id="ccopy">העתק רשימת עלות</button><button id="creset">החזר מחירי מחירון</button><span id="ccopied" class="note" style="align-self:center"></span></div>
+  <p class="note">פריטים עם * אדומה הם במחיר קבוע לפי המחירון, בלי הנחה. מיכל Fike נבחר לפי טווח המילוי במחירון (9L, ‏16L, ‏26L או 45L). שלטים ומפסק נספרים לכל חדר. רכזת ולוח משנה הם פריטים לכל הפרויקט, ומוסיפים אותם בחדר אחד בלבד. המחירים וההנחה משותפים לכל החדרים.</p>
 </div>
 
 <div class="band">
@@ -286,7 +304,7 @@ function update(){
  const Ztxt=multiZ?'\n'+A.Z.map(z=>`${ZONES[z.zn]}: ${f(z.r.net,2)} מ״ק, ${f(z.r.W,2)} ק״ג, גובה עד ${f(z.r.top)} מ׳`).join('\n'):'';
  const Ctxt=lines.map(l=>`\nמיכל${multiZ?' – '+l.lab:''}: ${l.txt}${l.pk&&l.pk.c.pn?` (${strip(l.pk.c.pn)})`:''}${l.pk?`\nריכוז בפועל: ${f(l.pk.ac,2)}%\n`+l.pk.c.det.map(d=>'• '+strip(d)).join('\n'):''}${l.z&&l.z.eng?'\n'+strip(l.z.eng):''}`).join('\n');
  $('sum').textContent=`חישוב נפח וכמות גז – ${st.name}\nתאריך: ${new Date().toLocaleDateString('he-IL')}\n${L}\n\nנפח ברוטו: ${f(r.gross)} מ״ק\nהפחתות: ${f(r.sub)} מ״ק\nנפח נטו: ${f(r.net)} מ״ק${Ztxt}\nגז: ${r.g.lab}, ריכוז ${f(r.C,1)}%, טמפ׳ ${f(r.T,0)}°C, ‏S=${r.S.toFixed(4)}\nכמות נדרשת: ${f(r.W,2)} ק״ג${A.useCombo?'\nתצורה: מיכל אחד עם נחיר לכל אזור':''}\n${Ctxt}\nגובה מרבי בחדר: ${f(r.top)} מ׳`;
- save();draw3d();
+ costUpdate(lines,r);save();draw3d();
 }
 function syncSettings(){$('mk').value=st.mk||'all';$('gas').value=st.gas;$('conc').value=st.conc;$('temp').value=st.temp;$('hmax').value=st.hmax}
 
@@ -302,7 +320,7 @@ $('mk').onchange=e=>{st.mk=e.target.value;update()};
 $('opts').addEventListener('change',e=>{const n=e.target.name;if(n==='mode'){st.mode=e.target.value;update()}else if(n.startsWith('pick-')){st.picks=st.picks||{};st.picks[n.slice(5)]=e.target.value;update()}});
 ['conc','temp','hmax'].forEach(k=>$(k).addEventListener('input',e=>{st[k]=+e.target.value;update()}));
 function rooms(){$('roomSel').innerHTML=db.rooms.map(r=>`<option value="${r.id}"${r.id===st.id?' selected':''}>${esc(r.name)}</option>`).join('');$('roomName').value=st.name}
-function switchTo(r){st=r;syncSettings();renderTable();rooms();draw3d.fit=0;update()}
+function switchTo(r){st=r;syncSettings();renderTable();renderCost();rooms();draw3d.fit=0;update()}
 $('roomSel').onchange=e=>switchTo(db.rooms.find(r=>r.id===e.target.value));
 $('roomName').addEventListener('input',e=>{st.name=e.target.value;const o=$('roomSel').selectedOptions[0];if(o)o.textContent=st.name;update()});
 $('rNew').onclick=()=>{const r=newRoom('חדר חדש');r.blocks=[{n:'אזור ראשי',t:'v',l:4,w:3,h:3,x:0,y:0,z:0}];db.rooms.unshift(r);switchTo(r);$('roomName').focus();$('roomName').select()};
@@ -313,6 +331,69 @@ $('share').onclick=async()=>{const t=$('sum').textContent;if(AB&&AB.share){AB.sh
  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){}
  try{await navigator.clipboard.writeText(t);$('copied').textContent='הועתק'}catch(e){$('copied').textContent='שיתוף לא זמין כאן. אפשר להעתיק.'}};
 $('copy').onclick=async()=>{if(AB&&AB.copy){AB.copy($('sum').textContent);$('copied').textContent='הועתק';return}try{await navigator.clipboard.writeText($('sum').textContent);$('copied').textContent='הועתק'}catch(e){$('copied').textContent='לא הצלחתי להעתיק. אפשר לסמן את הטקסט ידנית.'}};
+
+/* ---- עלות ---- */
+const FCYL=[{s:'TFE-9LPUK',c:'9L',min:5.5,max:9.5,p:9146},{s:'TFE-16LPUK',c:'16L',min:10,max:17,p:9797},{s:'TFE-26LPUK',c:'26L',min:17,max:28,p:11419},{s:'TFE-45LPUK',c:'45L',min:29,max:48.5,p:12900}];
+const CITEMS=[
+ ...FCYL.map(c=>({k:c.s,n:`מיכל Fike ${c.c}, מילוי ${c.min}–${c.max} ק״ג`,s:c.s,p:c.p,t:'cyl',min:c.min,max:c.max})),
+ {k:'gas',n:'גז FM-200 ‏(HFC-227ea), לק״ג',s:'TFE-FM200N',p:228,t:'gas'},
+ {k:'kit',n:'קיט למיכל Fike',s:'TFE-16L26LKIT',p:0,fix:1,t:'per'},
+ {k:'act',n:'מפעיל ברז חשמלי UL ‏(Impulse)',s:'TFE-PVOUS',p:1308,fix:1,t:'per'},
+ {k:'tla',n:'מעגל הפעלה למיכל ‏(Impulse)',s:'TLA-23',p:295,fix:1,t:'per'},
+ {k:'mech',n:'התקן בקר מנגנון הפעלה Fike',s:'TFE-14263',p:637,fix:1,t:'per'},
+ {k:'noz',n:'נחיר 3/4״ 360°',s:'TEN-20360',p:210,fix:1,t:'noz'},
+ {k:'s1',n:'שלט ״כיבוי הופעל״ עם צופר',s:'TES-333B',p:361,t:'room',q:1},
+ {k:'s2',n:'שלט ״פנה חדר״ עם צופר',s:'TES-333BP',p:361,t:'room',q:1},
+ {k:'ab',n:'מפסק לנטרול כיבוי',s:'TPB-AKSA',p:222,t:'room',q:1},
+ {k:'pan',n:'רכזת SAVER-V ‏127 כתובות + כריזה',s:'SAVER-V',p:9888,t:'proj',q:0},
+ {k:'rm',n:'לוח משנה RM-7000',s:'RM-7000',p:2659,t:'proj',q:0}];
+const CP=()=>db.cp||(db.cp={});
+const priceOf=it=>CP()[it.k]!=null?+CP()[it.k]:it.p;
+const discOf=()=>db.cdisc!=null?+db.cdisc:35;
+const roundOf=()=>db.cround!=null?+db.cround:0.5;
+const netOf=it=>priceOf(it)*(it.fix?1:1-discOf()/100);
+const upKg=w=>{const rd=roundOf();if(!(w>0))return 0;const k=rd>0?Math.ceil(w/rd-1e-9)*rd:w;return Math.round(k*100)/100};
+const cylFor=kg=>kg>0?CITEMS.find(x=>x.t==='cyl'&&kg<=x.max)||null:null;
+function renderCost(){
+ $('cdisc').value=discOf();$('cround').value=roundOf();
+ $('ctb').innerHTML=CITEMS.map((it,i)=>{const ed=it.t==='room'||it.t==='proj',q=(st.cq||{})[it.k];return `<tr id="ctr${i}">
+  <td class="c-it" data-l="פריט">${esc(it.n)}${it.t==='proj'?' <span class="pj">(לפרויקט)</span>':''}${it.fix?' <span class="fx">* מחיר קבוע</span>':''}</td>
+  <td data-l="מק״ט" class="num">${esc(it.s)}</td>
+  <td data-l="כמות">${ed?`<input type="number" inputmode="decimal" step="1" min="0" data-k="${it.k}" data-f="q" value="${q!=null?q:it.q}">`:`<b class="num" id="cq${i}"></b>`}</td>
+  <td data-l="מחירון ₪"><input type="number" inputmode="decimal" step="1" data-k="${it.k}" data-f="p" value="${priceOf(it)}"${it.fix?' class="fxi"':''}></td>
+  <td data-l="אחרי הנחה ₪" class="num" id="cn${i}"></td>
+  <td data-l="עלות ₪" class="num vol" id="cl${i}"></td></tr>`}).join('');
+}
+let costTxt='';
+function costUpdate(lines,r){
+ const cnt={},w=[];let kgSum=0,nozz=0,cyls=0;
+ if(st.gas!=='fm')w.push('המחירון כאן הוא של FM-200 ורכיבי Fike. ל-Novec 1230 צריך לעדכן מחירים ומק״טים.');
+ lines.forEach(l=>{const kg=l.pk?l.pk.fill:upKg(l.z?l.z.r.W:r.W);if(!(kg>0))return;kgSum+=kg;
+  const c=cylFor(kg);
+  if(!c){w.push(`${l.lab}: ${f(kg,1)} ק״ג זה יותר מ-48.5 ק״ג, המילוי המרבי של מיכל Fike 45L. צריך כמה מיכלים.`);return}
+  if(kg<c.min)w.push(`${l.lab}: ${f(kg,1)} ק״ג זה פחות מהמילוי המינימלי של ${c.s} (${c.min} ק״ג). צריך לבדוק מול טלפייר.`);
+  if(l.pk&&l.pk.c.mk==='SAFE')w.push(`${l.lab}: נבחר מיכל SAFE, אבל העלות כאן מחושבת לפי רכיבי Fike.`);
+  cnt[c.k]=(cnt[c.k]||0)+1;cyls++;nozz+=l.pk&&l.pk.c.noz?l.pk.c.noz:1});
+ kgSum=Math.round(kgSum*100)/100;
+ let sum=0;const L=[];
+ CITEMS.forEach((it,i)=>{let q;
+  if(it.t==='cyl')q=cnt[it.k]||0;else if(it.t==='gas')q=kgSum;else if(it.t==='per')q=cyls;else if(it.t==='noz')q=nozz;
+  else{const v=(st.cq||{})[it.k];q=Math.max(0,v!=null?+v:it.q)}
+  const line=q*netOf(it);sum+=line;
+  const qe=$('cq'+i);if(qe)qe.textContent=it.t==='gas'?f(q,1)+' ק״ג':String(q);
+  $('cn'+i).textContent=f(netOf(it));$('cl'+i).textContent=f(line);
+  $('ctr'+i).style.display=it.t==='cyl'&&!q?'none':'';
+  if(q>0)L.push(`${it.n} | ${it.s} | ${it.t==='gas'?f(q,1)+' ק״ג':q} | ${f(line)} ₪`)});
+ $('ctot').textContent=f(sum)+' ₪';$('cvat').textContent=`כולל מע״מ 18%: ${f(sum*1.18)} ₪`;
+ $('cwarns').innerHTML=w.map(t=>`<div class="warn">${t}</div>`).join('');
+ costTxt=`עלות ציוד כיבוי – ${st.name} (לפני מע״מ ורווח)\nנפח נטו: ${f(r.net)} מ״ק · גז לחיוב: ${f(kgSum,1)} ק״ג\n\n${L.join('\n')}\n\nסה״כ עלות: ${f(sum)} ₪\nכולל מע״מ: ${f(sum*1.18)} ₪`;
+}
+$('ctb').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(!k)return;const v=t.value===''?0:+t.value;
+ if(t.dataset.f==='p')CP()[k]=v;else{st.cq=st.cq||{};st.cq[k]=v}update()});
+$('cdisc').addEventListener('input',e=>{db.cdisc=+e.target.value;update()});
+$('cround').addEventListener('input',e=>{db.cround=+e.target.value;update()});
+$('creset').onclick=()=>{db.cp={};db.cdisc=35;db.cround=0.5;renderCost();update()};
+$('ccopy').onclick=async()=>{if(AB&&AB.copy){AB.copy(costTxt);$('ccopied').textContent='הועתק';return}try{await navigator.clipboard.writeText(costTxt);$('ccopied').textContent='הועתק'}catch(e){$('ccopied').textContent='לא הצלחתי להעתיק'}};
 
 /* ---- 3D ---- */
 let R,scene,cam,group,th=0.8,ph=1.0,dist=12,center=new THREE.Vector3();
@@ -357,7 +438,7 @@ function draw3d(){
 function render(){if(!R)return;const W=fig.clientWidth,H=fig.clientHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
  cam.position.set(center.x+dist*Math.sin(ph)*Math.sin(th),center.y+dist*Math.cos(ph),center.z+dist*Math.sin(ph)*Math.cos(th));cam.lookAt(center);R.render(scene,cam)}
 
-syncSettings();renderTable();rooms();init3d();update();
+syncSettings();renderTable();renderCost();rooms();init3d();update();
 }
 </script>
 </body>
