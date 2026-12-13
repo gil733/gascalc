@@ -229,16 +229,25 @@ function renderTable(){
 }
 const ZONES={room:'חלל החדר',ceil:'מעל תקרה אקוסטית',floor:'רצפה צפה'};
 const zOf=b=>isAuto(b)?((parentOf(b)||{}).zn||'room'):(b.zn||'room');
+function unionVol(bx){
+ bx=bx.map(g=>({x0:+g.x||0,y0:+g.y||0,z0:+g.z||0,x1:(+g.x||0)+Math.max(0,+g.l||0),y1:(+g.y||0)+Math.max(0,+g.w||0),z1:(+g.z||0)+Math.max(0,+g.h||0)})).filter(g=>g.x1>g.x0&&g.y1>g.y0&&g.z1>g.z0);
+ if(!bx.length)return 0;
+ const ax=k=>[...new Set(bx.flatMap(g=>[g[k+'0'],g[k+'1']]))].sort((a,b)=>a-b),X=ax('x'),Y=ax('y'),Z=ax('z');let v=0;
+ for(let i=0;i<X.length-1;i++){const cx=(X[i]+X[i+1])/2,bi=bx.filter(g=>g.x0<=cx&&cx<g.x1);if(!bi.length)continue;
+  for(let j=0;j<Y.length-1;j++){const cy=(Y[j]+Y[j+1])/2,bj=bi.filter(g=>g.y0<=cy&&cy<g.y1);if(!bj.length)continue;
+   for(let k=0;k<Z.length-1;k++){const cz=(Z[k]+Z[k+1])/2;if(bj.some(g=>g.z0<=cz&&cz<g.z1))v+=(X[i+1]-X[i])*(Y[j+1]-Y[j])*(Z[k+1]-Z[k])}}}
+ return v}
 function calc(zn){
  const g=defs[st.gas],T=+st.temp,C=+st.conc;
  const bl=st.blocks.filter(b=>zn==null||zOf(b)===zn);
  const gross=bl.filter(b=>b.t==='v').reduce((s,b)=>s+vol(b),0);
- const sub=bl.filter(isSub).reduce((s,b)=>s+vol(b),0);
+ const subSum=bl.filter(isSub).reduce((s,b)=>s+vol(b),0);
+ const sub=unionVol(bl.filter(isSub).flatMap(boxes)),overlap=Math.max(0,subSum-sub);
  const net=Math.max(0,gross-sub);
  const S=g.a+g.b*T;
  const W=C>0&&C<100?net/S*C/(100-C):0;
  const top=Math.max(0,...bl.filter(b=>b.t==='v').map(b=>(+b.z||0)+(+b.h||0)));
- return {g,T,C,gross,sub,net,S,W,top};
+ return {g,T,C,gross,sub,subSum,overlap,net,S,W,top};
 }
 const withNet=(r,net)=>{const W=r.C>0&&r.C<100?net/r.S*r.C/(100-r.C):0;return {...r,net,W}};
 const CONT=[
@@ -334,7 +343,7 @@ function update(){
  $('res').innerHTML=`<div>כמות ${r.g.lab} נדרשת${multiZ?' (סה״כ)':''}</div>
  <div class="big">${f(r.W,1)} <small>ק״ג</small></div>
  <div class="row"><span>נפח ברוטו</span><b>${f(r.gross)} מ״ק</b></div>
- <div class="row"><span>הפחתות</span><b>−${f(r.sub)} מ״ק</b></div>
+ <div class="row"><span>הפחתות</span><b>−${f(r.sub)} מ״ק</b></div>${r.overlap>0.005?`<div class="row"><span>חפיפה בין הפחתות (נספרה פעם אחת)</span><b>${f(r.overlap)} מ״ק</b></div>`:''}
  <div class="row"><span>נפח נטו מוגן</span><b>${f(r.net)} מ״ק</b></div>
  ${multiZ?A.Z.map(z=>`<div class="row"><span>${ZONES[z.zn]}</span><b>${f(z.r.net,1)} מ״ק · ${f(z.r.W,1)} ק״ג</b></div>`).join(''):''}
  <div class="row"><span>ריכוז · טמפ׳</span><b>${f(r.C,1)}% · ${f(r.T,0)}°C</b></div>
@@ -354,7 +363,7 @@ function update(){
  const L=st.blocks.map((b,i)=>{const g=geom(b);return `${i+1}. ${b.n} (${b.t==='b'?'קורה':b.t==='c'?'עמוד':b.t==='s'?'הפחתה':'חלל'}${multiZ?', '+ZONES[zOf(b)]:''}): ${(+b.q||1)>1?(+b.q)+' × ':''}${f(g.l)}×${f(g.w)}×${f(g.h)} = ${isSub(b)?'−':''}${f(vol(b))} מ״ק`}).join('\n');
  const Ztxt=multiZ?'\n'+A.Z.map(z=>`${ZONES[z.zn]}: ${f(z.r.net,2)} מ״ק, ${f(z.r.W,2)} ק״ג, גובה עד ${f(z.r.top)} מ׳`).join('\n'):'';
  const Ctxt=lines.map(l=>`\nמיכל${multiZ?' – '+l.lab:''}: ${l.txt}${l.pk&&l.pk.c.pn?` (${strip(l.pk.c.pn)})`:''}${l.pk?`\nריכוז בפועל: ${f(l.pk.ac,2)}%\n`+l.pk.c.det.map(d=>'• '+strip(d)).join('\n'):''}${l.z&&l.z.eng?'\n'+strip(l.z.eng):''}`).join('\n');
- $('sum').textContent=`חישוב נפח וכמות גז – ${st.name}\nתאריך: ${new Date().toLocaleDateString('he-IL')}\n${L}\n\nנפח ברוטו: ${f(r.gross)} מ״ק\nהפחתות: ${f(r.sub)} מ״ק\nנפח נטו: ${f(r.net)} מ״ק${Ztxt}\nגז: ${r.g.lab}, ריכוז ${f(r.C,1)}%, טמפ׳ ${f(r.T,0)}°C, ‏S=${r.S.toFixed(4)}\nכמות נדרשת: ${f(r.W,2)} ק״ג${A.useCombo?'\nתצורה: מיכל אחד עם נחיר לכל אזור':''}\n${Ctxt}\nגובה מרבי בחדר: ${f(r.top)} מ׳`;
+ $('sum').textContent=`חישוב נפח וכמות גז – ${st.name}\nתאריך: ${new Date().toLocaleDateString('he-IL')}\n${L}\n\nנפח ברוטו: ${f(r.gross)} מ״ק\nהפחתות: ${f(r.sub)} מ״ק${r.overlap>0.005?` (אחרי ניכוי חפיפה של ${f(r.overlap)} מ״ק בין קורות/עמודים)`:''}\nנפח נטו: ${f(r.net)} מ״ק${Ztxt}\nגז: ${r.g.lab}, ריכוז ${f(r.C,1)}%, טמפ׳ ${f(r.T,0)}°C, ‏S=${r.S.toFixed(4)}\nכמות נדרשת: ${f(r.W,2)} ק״ג${A.useCombo?'\nתצורה: מיכל אחד עם נחיר לכל אזור':''}\n${Ctxt}\nגובה מרבי בחדר: ${f(r.top)} מ׳`;
  costUpdate(lines,r);save();draw3d();
 }
 function syncSettings(){$('mk').value=st.mk||'all';$('gas').value=st.gas;$('conc').value=st.conc;$('temp').value=st.temp;$('hmax').value=st.hmax}
