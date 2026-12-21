@@ -51,6 +51,21 @@ label{font-size:14px;color:var(--mut);display:grid;gap:4px}
 .vol{white-space:nowrap;font-weight:700;text-align:left;direction:ltr}
 pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap;font:15px/1.6 Heebo,sans-serif;margin:0}
 .note{font-size:13px;color:var(--mut)}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}
+.mth{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--panel);border:1px solid var(--line);padding:0;min-height:0;cursor:pointer}
+.mth img{width:100%;height:100%;object-fit:cover;display:block}
+.mth .pl{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:30px;text-shadow:0 1px 4px #000}
+.mth .nt{position:absolute;inset-inline:0;bottom:0;background:#000a;color:#fff;font-size:12px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mview{position:fixed;inset:0;z-index:50;background:#0b0f12;color:#fff;display:flex;flex-direction:column}
+.mview[hidden]{display:none}
+.mvbar,.mvfoot{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px}
+.mvbar button,.mvfoot button{background:#222b33;color:#fff;border-color:#33404b}
+.mvbar .note{color:#aab}
+button.danger{color:#ff8a80}
+.mvbody{flex:1;min-height:0;display:grid;place-items:center;padding:0 8px}
+.mvbody img,.mvbody video{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.mvfoot{flex-direction:column;align-items:stretch}.mvfoot input{background:#151c22;color:#fff;border-color:#33404b}
+.mvnav{display:flex;gap:8px}.mvnav button{flex:1}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
 .opt{display:block;border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;color:var(--ink);font-size:15px}
 .opt.on{border-color:var(--red)}.opt{position:relative}.opt input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;top:0;inset-inline-start:0;padding:0;border:0}.opt:focus-within{outline:2px solid var(--blue)}
@@ -143,9 +158,22 @@ pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap
 </div>
 
 <div class="band">
+  <h2>תמונות וסרטונים</h2>
+  <div class="btns" style="margin-top:0" id="mbtns"><button class="pri" id="mPhoto">צילום תמונה</button><button id="mVideo">צילום וידאו</button><button id="mGal">מהגלריה</button></div>
+  <div class="mgrid" id="mgrid"></div>
+  <p class="note" id="mnote">התמונות והסרטונים נשמרים בתוך האפליקציה, בטלפון בלבד, לכל חדר בנפרד. תמונות מוקטנות אוטומטית, וסרטון מוגבל לשתי דקות. מחיקת חדר מוחקת גם את הקבצים שלו.</p>
+</div>
+
+<div class="mview" id="mview" hidden>
+  <div class="mvbar"><button id="mvClose">סגירה</button><span id="mvPos" class="note"></span><button id="mvDel" class="danger">מחיקה</button></div>
+  <div class="mvbody" id="mvBody"></div>
+  <div class="mvfoot"><input id="mvNote" placeholder="הערה לתמונה (למשל: קורה מעל הארון)"><div class="mvnav"><button id="mvPrev">הקודם</button><button id="mvNext">הבא</button></div></div>
+</div>
+
+<div class="band">
   <h2>סיכום להעתקה</h2>
   <pre id="sum"></pre>
-  <div class="btns"><button class="pri" id="share">שיתוף (וואטסאפ / מייל)</button><button id="copy">העתק סיכום</button><span id="copied" class="note" style="align-self:center"></span></div>
+  <div class="btns"><button class="pri" id="share">שיתוף סיכום</button><button id="shareM">שיתוף עם תמונות וסרטונים</button><button id="copy">העתק סיכום</button><span id="copied" class="note" style="align-self:center"></span></div>
   <p class="note">החישוב הוא כלי עזר. לפני תכנון והתקנה יש לבדוק את הנתונים מול הוראות היצרן.</p>
 </div>
 
@@ -389,13 +417,41 @@ $('mk').onchange=e=>{st.mk=e.target.value;update()};
 $('opts').addEventListener('change',e=>{const n=e.target.name;if(n==='mode'){st.mode=e.target.value;update()}else if(n.startsWith('pick-')){st.picks=st.picks||{};st.picks[n.slice(5)]=e.target.value;update()}});
 ['conc','temp','hmax'].forEach(k=>$(k).addEventListener('input',e=>{st[k]=+e.target.value;update()}));
 function rooms(){$('roomSel').innerHTML=db.rooms.map(r=>`<option value="${r.id}"${r.id===st.id?' selected':''}>${esc(r.name)}</option>`).join('');$('roomName').value=st.name}
-function switchTo(r){st=r;syncSettings();renderTable();renderCost();rooms();draw3d.fit=0;update()}
+function switchTo(r){st=r;syncSettings();renderTable();renderCost();rooms();renderMedia();draw3d.fit=0;update()}
 $('roomSel').onchange=e=>switchTo(db.rooms.find(r=>r.id===e.target.value));
 $('roomName').addEventListener('input',e=>{st.name=e.target.value;const o=$('roomSel').selectedOptions[0];if(o)o.textContent=st.name;update()});
 $('rNew').onclick=()=>{const r=newRoom('חדר חדש');r.blocks=[{n:'אזור ראשי',t:'v',l:4,w:3,h:3,x:0,y:0,z:0}];db.rooms.unshift(r);switchTo(r);$('roomName').focus();$('roomName').select()};
-$('rDup').onclick=()=>{const r=JSON.parse(JSON.stringify(st));r.id=newRoom().id;r.name=st.name+' (עותק)';db.rooms.unshift(r);switchTo(r)};
+$('rDup').onclick=()=>{const r=JSON.parse(JSON.stringify(st));r.media=[];r.id=newRoom().id;r.name=st.name+' (עותק)';db.rooms.unshift(r);switchTo(r)};
 let delArm=0;$('rDel').onclick=()=>{if(!delArm){delArm=1;$('rDel').textContent='לחץ שוב למחיקה';setTimeout(()=>{delArm=0;$('rDel').textContent='מחיקה'},3000);return}
- delArm=0;$('rDel').textContent='מחיקה';db.rooms=db.rooms.filter(r=>r.id!==st.id);if(!db.rooms.length)db.rooms.push(newRoom('חדר חדש'));switchTo(db.rooms[0])};
+ delArm=0;$('rDel').textContent='מחיקה';try{AB&&AB.deleteRoom&&AB.deleteRoom(st.id)}catch(e){};db.rooms=db.rooms.filter(r=>r.id!==st.id);if(!db.rooms.length)db.rooms.push(newRoom('חדר חדש'));switchTo(db.rooms[0])};
+/* ---- media ---- */
+const HASM=!!(AB&&AB.pickMedia);
+const furl=p=>'file://'+encodeURI(p);
+function renderMedia(){
+ const m=st.media||[];
+ if(!HASM){$('mbtns').hidden=true;$('mnote').textContent='תמונות וסרטונים זמינים רק באפליקציה בטלפון.';$('shareM').hidden=true}
+ $('mgrid').innerHTML=m.map((x,i)=>`<button class="mth" data-mi="${i}" aria-label="פתיחה">${x.t==='vid'?(x.th?`<img src="${furl(x.th)}" alt="">`:'')+'<span class="pl">▶</span>':`<img src="${furl(x.f)}" alt="" loading="lazy">`}${x.note?`<span class="nt">${esc(x.note)}</span>`:''}</button>`).join('');
+ $('shareM').disabled=!m.length;$('shareM').textContent=m.length?`שיתוף עם תמונות וסרטונים (${m.length})`:'שיתוף עם תמונות וסרטונים';
+}
+window.onMedia=(roomId,items)=>{const r=db.rooms.find(x=>x.id===roomId)||st;r.media=(r.media||[]).concat(items||[]);save();if(r===st)renderMedia()};
+$('mPhoto').onclick=()=>AB.pickMedia(st.id,'photo');
+$('mVideo').onclick=()=>AB.pickMedia(st.id,'video');
+$('mGal').onclick=()=>AB.pickMedia(st.id,'gallery');
+let mvI=-1,mvArm=0;
+function openMv(i){const m=st.media||[];if(!m.length){closeMv();return}mvI=Math.max(0,Math.min(i,m.length-1));const x=m[mvI];
+ $('mvBody').innerHTML=x.t==='vid'?`<video src="${furl(x.f)}" controls playsinline${x.th?` poster="${furl(x.th)}"`:''}></video>`:`<img src="${furl(x.f)}" alt="">`;
+ $('mvNote').value=x.note||'';$('mvPos').textContent=`${mvI+1} מתוך ${m.length}`;$('mvPrev').disabled=mvI===0;$('mvNext').disabled=mvI===m.length-1;
+ mvArm=0;$('mvDel').textContent='מחיקה';$('mview').hidden=false}
+function closeMv(){$('mview').hidden=true;$('mvBody').innerHTML='';mvI=-1}
+window.onBack=()=>{if(!$('mview').hidden){closeMv();return true}return false};
+$('mgrid').addEventListener('click',e=>{const b=e.target.closest('[data-mi]');if(b)openMv(+b.dataset.mi)});
+$('mvClose').onclick=closeMv;$('mvPrev').onclick=()=>openMv(mvI-1);$('mvNext').onclick=()=>openMv(mvI+1);
+$('mvNote').addEventListener('input',e=>{const x=(st.media||[])[mvI];if(x){x.note=e.target.value;save();renderMedia()}});
+$('mvDel').onclick=()=>{if(!mvArm){mvArm=1;$('mvDel').textContent='לחץ שוב למחיקה';setTimeout(()=>{mvArm=0;$('mvDel').textContent='מחיקה'},3000);return}
+ const x=st.media[mvI];try{AB.deleteFile(x.f);x.th&&AB.deleteFile(x.th)}catch(e){};st.media.splice(mvI,1);save();renderMedia();openMv(mvI)};
+$('shareM').onclick=()=>{const m=st.media||[];if(!m.length||!AB||!AB.shareWithMedia)return;
+ const notes=m.map((x,i)=>x.note?`${i+1}. ${x.note}`:'').filter(Boolean);
+ AB.shareWithMedia($('sum').textContent+(notes.length?'\n\nהערות לתמונות:\n'+notes.join('\n'):''),JSON.stringify(m.map(x=>x.f)))};
 $('share').onclick=async()=>{const t=$('sum').textContent;if(AB&&AB.share){AB.share(t);return}
  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){}
  try{await navigator.clipboard.writeText(t);$('copied').textContent='הועתק'}catch(e){$('copied').textContent='שיתוף לא זמין כאן. אפשר להעתיק.'}};
@@ -518,7 +574,7 @@ function render(){if(!R)return;const W=fig.clientWidth,H=fig.clientHeight;R.setS
 
 $('topv').addEventListener('pointerdown',e=>e.stopPropagation());
 $('topv').onclick=()=>{const top=ph<0.2;th=top?0.8:0;ph=top?1.0:0.02;$('topv').textContent=top?'מבט מלמעלה':'מבט תלת-ממד';render()};
-syncSettings();renderTable();renderCost();rooms();init3d();update();
+syncSettings();renderTable();renderCost();rooms();renderMedia();init3d();update();
 }
 </script>
 </body>
