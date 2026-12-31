@@ -157,7 +157,7 @@ button.danger{color:#ff8a80}
   <div class="tot"><span>סה״כ צנרת ואביזרים (לפני מע״מ)</span><span id="ptot" class="num"></span></div>
   <details class="pdet"><summary>מחירי צנרת ואביזרים (משותפים לכל החדרים)</summary><div id="pprices"></div></details>
   <div class="btns"><button class="pri" id="pcopy">העתק תכנון וכתב כמויות</button><span id="pcopied" class="note" style="align-self:center"></span></div>
-  <p class="note">התוואי נבנה אוטומטית: עלייה מהמיכל לאורך הקיר עד מתחת לתקרה, ריצה לאורך התקרה (קודם לאורך הקיר של המיכל ואז אל הנחיר), וירידה לנחיר. בשני נחירים, הטי נמצא באמצע בין הנחירים והענפים שווים. מעבר מתחת לקורה מוסיף 4 זוויות. מגבלות מקטע B נבדקות לכל ענף בנפרד. החיבור ליציאת המיכל לא נספר כזווית. יש לבדוק מול טופס ההרצה של היצרן.</p>
+  <p class="note">התוואי נבנה אוטומטית: עלייה מהמיכל לאורך הקיר עד מתחת לתקרה, ריצה לאורך התקרה (קודם לאורך הקיר של המיכל ואז אל הנחיר), וירידה לנחיר. בשני נחירים, הטי נמצא באמצע בין הנחירים והענפים שווים. מעבר מתחת לקורה מוסיף 4 זוויות. בכל נחיר נספרת מלכודת אבק לפי התקן: טי בתחתית הירידה, הנחיר מתחבר לצד התחתון, והיציאה האמצעית נסגרת בפקק. מגבלות מקטע B נבדקות לכל ענף בנפרד. החיבור ליציאת המיכל לא נספר כזווית. יש לבדוק מול טופס ההרצה של היצרן.</p>
 </div>
 
 <div class="band">
@@ -547,7 +547,7 @@ const LIMS={'fk9-1':{A:{d:'1/2',len:10.6,el:8,per:0.5}},
  'sf15-1':{A:{d:'3/4',len:10,el:8}},
  'sf15-2':{A:{d:'3/4',len:10.5,el:6},B:{d:'1/2',len:1,el:4},tol:0.1},
  'sf15-hi':{A:{d:'1',len:10,el:8}}};
-const PP=()=>{db.pp=Object.assign({m:{},el:{},tee:{},sup:0,adp:0,waste:10,span:1.5},db.pp||{});return db.pp};
+const PP=()=>{db.pp=Object.assign({m:{},el:{},tee:{},cap:{},sup:0,adp:0,waste:10,span:1.5},db.pp||{});db.pp.cap=db.pp.cap||{};return db.pp};
 const pnum=(v,d)=>v===''||v==null||isNaN(+v)?d:+v;
 function PS(){const P=st.blocks.find(v=>v.t==='v'&&(v.zn||'room')==='room')||st.blocks.find(v=>v.t==='v');
  st.pipe=Object.assign({p:P?P.id:0,wall:'D',pos:'',hOut:0.8,off:0.08,gap:0.05,drop:0.2,nz:'360',dia:'1/2',n1x:'',n1y:'',n2x:'',n2y:''},st.pipe||{});
@@ -602,7 +602,7 @@ function pipeRender(pk,lim){
  ${lim?'':`<label>קוטר צנרת<select data-p="dia">${DIAS.map(d=>`<option value="${d}"${S.dia===d?' selected':''}>${d}"</option>`).join('')}</select></label>`}`;
 }
 function pricesRender(){const p=PP(),cell=(g,d)=>`<input type="number" inputmode="decimal" step="1" min="0" data-pp="${g}" data-d="${d}" value="${p[g][d]??''}" placeholder="0">`;
- $('pprices').innerHTML=`<table class="ct pt"><thead><tr><th>קוטר</th><th>צינור, למטר ₪</th><th>זווית 90° ₪</th><th>טי ₪</th></tr></thead><tbody>${DIAS.map(d=>`<tr><td data-l="קוטר"><b class="num">${d}"</b></td><td data-l="צינור, למטר ₪">${cell('m',d)}</td><td data-l="זווית 90° ₪">${cell('el',d)}</td><td data-l="טי ₪">${cell('tee',d)}</td></tr>`).join('')}</tbody></table>
+ $('pprices').innerHTML=`<table class="ct pt"><thead><tr><th>קוטר</th><th>צינור, למטר ₪</th><th>זווית 90° ₪</th><th>טי ₪</th><th>פקק ₪</th></tr></thead><tbody>${DIAS.map(d=>`<tr><td data-l="קוטר"><b class="num">${d}"</b></td><td data-l="צינור, למטר ₪">${cell('m',d)}</td><td data-l="זווית 90° ₪">${cell('el',d)}</td><td data-l="טי ₪">${cell('tee',d)}</td><td data-l="פקק ₪">${cell('cap',d)}</td></tr>`).join('')}</tbody></table>
  <div class="set" style="margin-top:12px"><label>עוגן / תליה ליחידה ₪<input type="number" inputmode="decimal" step="1" min="0" data-pp="sup" value="${p.sup||''}" placeholder="0"></label><label>מחבר יציאת מיכל ₪<input type="number" inputmode="decimal" step="1" min="0" data-pp="adp" value="${p.adp||''}" placeholder="0"></label><label>פחת צנרת %<input type="number" inputmode="decimal" step="1" min="0" data-pp="waste" value="${p.waste}"></label><label>מרחק בין עוגנים (מ׳)<input type="number" inputmode="decimal" step="0.1" min="0.3" data-pp="span" value="${p.span}"></label></div>`}
 function pipeUpdate(lines){
  const L0=lines.find(l=>!l.z||l.z.zn==='room')||lines[0],pk=L0&&L0.pk||null,lim=pk?LIMS[pk.c.id]:null;
@@ -637,6 +637,9 @@ function pipeUpdate(lines){
  Object.keys(len).forEach(d=>{const m=Math.ceil(len[d]*(1+waste/100)*10)/10;items.push({n:`צינור ${d}" Sch-40 ללא תפר (${f(len[d],2)} מ׳ + ${waste}% פחת, ${Math.ceil(m/6)} מוטות של 6 מ׳)`,q:m,u:'מ׳',p:pnum(pp.m[d],0)})});
  Object.keys(el).forEach(d=>{if(el[d])items.push({n:`זווית 90° ‏${d}"`,q:el[d],u:'יח׳',p:pnum(pp.el[d],0)})});
  if(G.two)items.push({n:dA===dB?`טי ${dA}"`:`טי מקטין ${dA}"×${dB}"`,q:1,u:'יח׳',p:pnum(pp.tee[dA],0)});
+ const dN=G.two?dB:dA,nN=G.N.length;
+ items.push({n:`טי ${dN}" למלכודת אבק בנחיר (ירידה מלמעלה, נחיר מלמטה)`,q:nN,u:'יח׳',p:pnum(pp.tee[dN],0)});
+ items.push({n:`פקק ${dN}" ליציאה האמצעית של הטי (מלכודת אבק)`,q:nN,u:'יח׳',p:pnum(pp.cap[dN],0)});
  items.push({n:'מחבר יציאת מיכל',q:1,u:'יח׳',p:pnum(pp.adp,0)});
  items.push({n:`עוגן / תליה (כל ${f(span,1)} מ׳ + ליד כל נחיר)`,q:sup,u:'יח׳',p:pnum(pp.sup,0)});
  let tot=0;$('pbom').innerHTML=items.map(it=>{const c=it.q*it.p;tot+=c;return `<tr><td data-l="פריט">${it.n}</td><td data-l="כמות" class="num">${it.u==='מ׳'?f(it.q,1)+' מ׳':it.q}</td><td data-l="ליחידה ₪" class="num">${it.p?f(it.p):'<span class="note">להזין</span>'}</td><td data-l="עלות ₪" class="num vol">${f(c)}</td></tr>`}).join('')+
