@@ -556,7 +556,9 @@ const LIMS={'fk9-1':{A:{d:'1/2',len:10.6,el:8,per:0.5}},
  'sf15-1':{A:{d:'3/4',len:10,el:8}},
  'sf15-2':{A:{d:'3/4',len:10.5,el:6},B:{d:'1/2',len:1,el:4},tol:0.1},
  'sf15-hi':{A:{d:'1',len:10,el:8}}};
-const PP=()=>{db.pp=Object.assign({m:{},el:{},tee:{},cap:{},sup:0,adp:0,waste:10,span:1.5},db.pp||{});db.pp.cap=db.pp.cap||{};return db.pp};
+const PP=()=>{db.pp=Object.assign({m:{},el:{},tee:{},cap:{},sup:0,adp:0,waste:10,span:1.5},db.pp||{});db.pp.cap=db.pp.cap||{};db.pp.sc=db.pp.sc||{};db.pp.sq=db.pp.sq||{};return db.pp};
+const SUPM={om:{n:'אומגה ועוגנים לקיר/תקרה',c:[{k:'om',n:'אומגה 1"',q:1,u:'יח׳'},{k:'anc',n:'עוגן (דיבל) + בורג',q:2,u:'יח׳'}]},
+ uni:{n:'יוניסטרט על מוטות הברגה',c:[{k:'uni',n:'פרופיל יוניסטרט',q:0.3,u:'מ׳'},{k:'rod',n:'מוט הברגה',q:2,u:'יח׳'},{k:'canc',n:'עוגן לבטון למוט הברגה',q:2,u:'יח׳'},{k:'ear',n:'אוזן לצינור + בורג ואום',q:1,u:'יח׳'},{k:'nut',n:'אום + דסקית',q:4,u:'יח׳'}]}};
 const pnum=(v,d)=>v===''||v==null||isNaN(+v)?d:+v;
 function PS(){const P=st.blocks.find(v=>v.t==='v'&&(v.zn||'room')==='room')||st.blocks.find(v=>v.t==='v');
  st.pipe=Object.assign({p:P?P.id:0,wall:'D',pos:'',hOut:0.8,off:0.08,gap:0.05,drop:0.2,nz:'360',dia:'1/2',n1x:'',n1y:'',n2x:'',n2y:''},st.pipe||{});
@@ -610,12 +612,14 @@ function pipeRender(pk,lim){
  ${inp('hOut','גובה יציאת המיכל מהרצפה (מ׳)')}${inp('off','מרחק הצנרת מהקיר (מ׳)')}${inp('gap','מרווח מהתקרה (מ׳)')}${inp('drop','ירידה לנחיר (מ׳)')}
  ${inp('n1x',two?'נחיר 1: מרחק מקיר D (מ׳)':'נחיר: מרחק מקיר D (מ׳)','אוטומטי')}${inp('n1y',two?'נחיר 1: מרחק מקיר A (מ׳)':'נחיר: מרחק מקיר A (מ׳)','אוטומטי')}
  ${two?inp('n2x','נחיר 2: מרחק מקיר D (מ׳)','אוטומטי')+inp('n2y','נחיר 2: מרחק מקיר A (מ׳)','אוטומטי'):''}
+ <label>שיטת עיגון<select data-p="sm"><option value="om"${S.sm!=='uni'?' selected':''}>אומגה ועוגנים</option><option value="uni"${S.sm==='uni'?' selected':''}>יוניסטרט ומוטות הברגה</option></select></label>
  <label>סוג נחיר<select data-p="nz"><option value="360"${S.nz!=='180'?' selected':''}>360°</option><option value="180"${S.nz==='180'?' selected':''}>180°</option></select></label>
  ${lim?'':`<label>קוטר צנרת<select data-p="dia">${DIAS.map(d=>`<option value="${d}"${S.dia===d?' selected':''}>${d}"</option>`).join('')}</select></label>`}`;
 }
 function pricesRender(){const p=PP(),cell=(g,d)=>`<input type="number" inputmode="decimal" step="1" min="0" data-pp="${g}" data-d="${d}" value="${p[g][d]??''}" placeholder="0">`;
  $('pprices').innerHTML=`<table class="ct pt"><thead><tr><th>קוטר</th><th>צינור, למטר ₪</th><th>זווית 90° ₪</th><th>טי ₪</th><th>פקק ₪</th></tr></thead><tbody>${DIAS.map(d=>`<tr><td data-l="קוטר"><b class="num">${d}"</b></td><td data-l="צינור, למטר ₪">${cell('m',d)}</td><td data-l="זווית 90° ₪">${cell('el',d)}</td><td data-l="טי ₪">${cell('tee',d)}</td><td data-l="פקק ₪">${cell('cap',d)}</td></tr>`).join('')}</tbody></table>
- <div class="set" style="margin-top:12px"><label>עוגן / תליה ליחידה ₪<input type="number" inputmode="decimal" step="1" min="0" data-pp="sup" value="${p.sup||''}" placeholder="0"></label><label>בושינג / מתאם ליציאת המיכל ₪<input type="number" inputmode="decimal" step="1" min="0" data-pp="adp" value="${p.adp||''}" placeholder="0"></label><label>פחת צנרת %<input type="number" inputmode="decimal" step="1" min="0" data-pp="waste" value="${p.waste}"></label><label>מרחק בין עוגנים (מ׳)<input type="number" inputmode="decimal" step="0.1" min="0.3" data-pp="span" value="${p.span}"></label></div>`}
+ <div class="set" style="margin-top:12px"><label>בושינג / מתאם ליציאת המיכל ₪<input type="number" inputmode="decimal" step="1" min="0" data-pp="adp" value="${p.adp||''}" placeholder="0"></label><label>פחת צנרת %<input type="number" inputmode="decimal" step="1" min="0" data-pp="waste" value="${p.waste}"></label><label>מרחק בין נקודות עיגון (מ׳)<input type="number" inputmode="decimal" step="0.1" min="0.3" data-pp="span" value="${p.span}"></label></div>
+ ${Object.values(SUPM).map(M=>`<h3 class="zh" style="font-size:15px">עיגון: ${M.n}</h3><table class="ct pt"><thead><tr><th>רכיב</th><th>כמות לנקודת עיגון</th><th>מחיר ליחידה ₪</th></tr></thead><tbody>${M.c.map(c=>`<tr><td data-l="רכיב">${c.n}${c.u==='מ׳'?' (מ׳)':''}</td><td data-l="כמות לנקודה"><input type="number" inputmode="decimal" step="0.1" min="0" data-pp="sq" data-d="${c.k}" value="${p.sq[c.k]??c.q}"></td><td data-l="מחיר ליחידה ₪"><input type="number" inputmode="decimal" step="1" min="0" data-pp="sc" data-d="${c.k}" value="${p.sc[c.k]??''}" placeholder="0"></td></tr>`).join('')}</tbody></table>`).join('')}`}
 function pipeUpdate(lines){
  const L0=lines.find(l=>!l.z||l.z.zn==='room')||lines[0],pk=L0&&L0.pk||null,lim=pk?LIMS[pk.c.id]:null;
  pipeRender(pk,lim);
@@ -655,17 +659,18 @@ function pipeUpdate(lines){
  items.push({n:`טי ${dN}" למלכודת אבק בנחיר (ירידה מלמעלה, נחיר מלמטה)`,q:nN,u:'יח׳',p:pnum(pp.tee[dN],0)});
  items.push({n:`פקק ${dN}" ליציאה האמצעית של הטי (מלכודת אבק)`,q:nN,u:'יח׳',p:pnum(pp.cap[dN],0)});
  items.push({n:br==='SAFE'?(od===dA?`מתאם ${od}" מהמחבר האופקי של מיכל SAFE לצנרת`:`מתאם ${od}"×${dA}" מהמחבר האופקי של מיכל SAFE לצנרת`):(od===dA?`מחבר ${od}" מהבושינג של מיכל Fike לצנרת`:`בושינג ${od}"×${dA}" מיציאת מיכל Fike לצנרת`),q:1,u:'יח׳',p:pnum(pp.adp,0)});
- items.push({n:`עוגן / תליה (כל ${f(span,1)} מ׳ + ליד כל נחיר)`,q:sup,u:'יח׳',p:pnum(pp.sup,0)});
+ const SM=SUPM[S.sm==='uni'?'uni':'om'];
+ SM.c.forEach(c=>{const per=pnum(pp.sq[c.k],c.q),q=Math.round(per*sup*100)/100;if(q>0)items.push({n:`${c.n} (עיגון, ${sup} נקודות × ${f(per,c.u==='מ׳'?2:0)})`,q,u:c.u,p:pnum(pp.sc[c.k],0)})});
  let tot=0;$('pbom').innerHTML=items.map(it=>{const c=it.q*it.p;tot+=c;return `<tr><td data-l="פריט">${it.n}</td><td data-l="כמות" class="num">${it.u==='מ׳'?f(it.q,1)+' מ׳':it.q}</td><td data-l="ליחידה ₪" class="num">${it.p?f(it.p):'<span class="note">להזין</span>'}</td><td data-l="עלות ₪" class="num vol">${f(c)}</td></tr>`}).join('')+
   `<tr><td data-l="פריט">נחיר ${G.nz}° <span class="note">(מחושב בעלות הציוד)</span></td><td data-l="כמות" class="num">${G.N.length}</td><td data-l="ליחידה ₪"></td><td data-l="עלות ₪"></td></tr>`;
  $('ptot').textContent=f(tot)+' ₪';
  const segT=rows.map(r=>`${r.n}: ${r.d}", ${f(r.m.len,2)} מ׳, ${r.m.el} זוויות${r.c.ok===null?'':r.c.ok?' – תקין':' – חורג!'}`).join('\n');
- pipeTxt=`תכנון צנרת – ${st.name}\n${pk?'מיכל: '+nmT(pk.c):'ללא מיכל pre-engineered'}\nמיכל צמוד לקיר ${G.wl}, יציאה בגובה ${f(G.z0-G.PZ,2)} מ׳, צנרת ${f(G.off*100,0)} ס״מ מהקיר, ${f(pnum(S.gap,0.05)*100,0)} ס״מ מהתקרה, ירידה לנחיר ${f(G.drop*100,0)} ס״מ\n${segT}\n\nכתב כמויות:\n${items.map(it=>`${it.n} | ${it.u==='מ׳'?f(it.q,1)+' מ׳':it.q} | ${f(it.q*it.p)} ₪`).join('\n')}\nנחיר ${G.nz}° | ${G.N.length}\nסה״כ צנרת ואביזרים: ${f(tot)} ₪${w.length?'\n\nהערות:\n'+w.map(t=>'• '+t).join('\n'):''}`;
+ pipeTxt=`תכנון צנרת – ${st.name}\n${pk?'מיכל: '+nmT(pk.c):'ללא מיכל pre-engineered'}\nמיכל צמוד לקיר ${G.wl}, יציאה בגובה ${f(G.z0-G.PZ,2)} מ׳, צנרת ${f(G.off*100,0)} ס״מ מהקיר, ${f(pnum(S.gap,0.05)*100,0)} ס״מ מהתקרה, ירידה לנחיר ${f(G.drop*100,0)} ס״מ\nעיגון: ${SUPM[S.sm==='uni'?'uni':'om'].n}\n${segT}\n\nכתב כמויות:\n${items.map(it=>`${it.n} | ${it.u==='מ׳'?f(it.q,1)+' מ׳':it.q} | ${f(it.q*it.p)} ₪`).join('\n')}\nנחיר ${G.nz}° | ${G.N.length}\nסה״כ צנרת ואביזרים: ${f(tot)} ₪${w.length?'\n\nהערות:\n'+w.map(t=>'• '+t).join('\n'):''}`;
  $('sum').textContent+=`\n\nצנרת:\n${segT}\nסה״כ צנרת ואביזרים: ${f(tot)} ₪`;
 }
 $('pset').addEventListener('input',e=>{const t=e.target,k=t.dataset.p;if(!k)return;const S=PS();
  if(k==='mk'){st.mk=t.value;syncSettings();pipeKey='';update();return}
- S[k]=(k==='wall'||k==='nz'||k==='dia'||k==='od')?t.value:k==='p'?t.value:(t.value===''?'':+t.value);
+ S[k]=(k==='wall'||k==='nz'||k==='dia'||k==='od'||k==='sm')?t.value:k==='p'?t.value:(t.value===''?'':+t.value);
  if(k==='wall'||k==='p'){pipeKey=''}update()});
 $('pprices').addEventListener('input',e=>{const t=e.target,g=t.dataset.pp;if(!g)return;const p=PP(),v=t.value===''?'':+t.value;if(t.dataset.d)p[g][t.dataset.d]=v;else p[g]=v;update()});
 $('pcopy').onclick=async()=>{if(AB&&AB.copy){AB.copy(pipeTxt);$('pcopied').textContent='הועתק';return}try{await navigator.clipboard.writeText(pipeTxt);$('pcopied').textContent='הועתק'}catch(e){$('pcopied').textContent='לא הצלחתי להעתיק'}};
