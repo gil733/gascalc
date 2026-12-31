@@ -25,7 +25,8 @@ h2{font-size:20px;margin:0 0 12px}
 .top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}
 .fig{position:relative;min-height:380px;background:var(--panel);border-radius:14px;overflow:hidden;touch-action:none;cursor:grab}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
-.topv{position:absolute;top:8px;inset-inline-end:8px;min-height:40px;font-size:14px;background:var(--bg)}
+.fbtns{position:absolute;top:8px;inset-inline-end:8px;display:flex;gap:6px;flex-wrap:wrap}.fbtns button{min-height:40px;font-size:14px;background:var(--bg);padding:0 12px}
+.fig.full{position:fixed;inset:0;z-index:45;border-radius:0;min-height:0}
 .hint{position:absolute;bottom:8px;inset-inline-start:10px;font-size:13px;color:var(--mut);pointer-events:none}
 .res{background:var(--ink);color:var(--bg);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
 .big{font-size:clamp(40px,7vw,60px);font-weight:800;line-height:1;white-space:nowrap}
@@ -105,7 +106,7 @@ button.danger{color:#ff8a80}
   <p class="sub">כל גוש הוא אזור עם גובה תקרה אחד. מוסיפים חללים ומורידים עמודים וקורות. המודל מתעדכן תוך כדי הקלדה.</p>
 
   <div class="top">
-    <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint">גרירה לסיבוב · גלגלת או צביטה לזום</div><button class="topv" id="topv">מבט מלמעלה</button></div>
+    <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint">אצבע אחת: סיבוב · שתי אצבעות: זום והזזה</div><div class="fbtns"><button id="topv">מבט מלמעלה</button><button id="fitv">איפוס</button><button id="fullv">מסך מלא</button></div></div>
     <div class="res" id="res"></div>
   </div>
   <div class="warns" id="warns"></div>
@@ -471,7 +472,7 @@ function openMv(i){const m=st.media||[];if(!m.length){closeMv();return}mvI=Math.
  $('mvNote').value=x.note||'';$('mvPos').textContent=`${mvI+1} מתוך ${m.length}`;$('mvPrev').disabled=mvI===0;$('mvNext').disabled=mvI===m.length-1;
  mvArm=0;$('mvDel').textContent='מחיקה';$('mview').hidden=false}
 function closeMv(){$('mview').hidden=true;$('mvBody').innerHTML='';mvI=-1}
-window.onBack=()=>{if(!$('mview').hidden){closeMv();return true}return false};
+window.onBack=()=>{if(!$('mview').hidden){closeMv();return true}if($('fig').classList.contains('full')){$('fullv').click();return true}return false};
 $('mgrid').addEventListener('click',e=>{const b=e.target.closest('[data-mi]');if(b)openMv(+b.dataset.mi)});
 $('mvClose').onclick=closeMv;$('mvPrev').onclick=()=>openMv(mvI-1);$('mvNext').onclick=()=>openMv(mvI+1);
 $('mvNote').addEventListener('input',e=>{const x=(st.media||[])[mvI];if(x){x.note=e.target.value;save();renderMedia()}});
@@ -667,7 +668,7 @@ function pipeUpdate(lines){
    const ded=t=>t==='fit'?FA(d)-FE(d):t==='end'?-FE(d):0;
    const s0=i===1?startT:'fit',s1=i===pts.length-1?endT:'fit';
    const c=L-ded(s0)-ded(s1)+extra,vz=Math.abs(b[2]-a[2])>1e-6,kind=vz?(b[2]>a[2]?'עלייה':'ירידה'):'אופקי';
-   cuts.push({lab:`${lab} · ${kind}`,d,cc:L,cut:c,mid:[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],vz})}};
+   cuts.push({lab:`${lab} · ${kind}`,d,cc:L,cut:c,mid:[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],d2:[b[0]-a[0],b[1]-a[1]],vz})}};
  const hzE=br==='SAFE';
  cutPoly(G.A.pts,dA,hzE?'fit':'end','fit',G.two?'מקטע A':'צנרת');
  G.B.forEach((b,i)=>cutPoly(b.pts,dB,'fit','fit',`ענף ${i+1}`));
@@ -703,7 +704,8 @@ $('pprices').addEventListener('input',e=>{const t=e.target,g=t.dataset.pp;if(!g)
 $('pcopy').onclick=async()=>{if(AB&&AB.copy){AB.copy(pipeTxt);$('pcopied').textContent='הועתק';return}try{await navigator.clipboard.writeText(pipeTxt);$('pcopied').textContent='הועתק'}catch(e){$('pcopied').textContent='לא הצלחתי להעתיק'}};
 
 /* ---- 3D ---- */
-let R,scene,cam,group,th=0.8,ph=1.0,dist=12,center=new THREE.Vector3();
+let R,scene,cam,group,th=0.8,ph=1.0,dist=12,center=new THREE.Vector3(),panOff=new THREE.Vector3(),fitDist=12,fitSize=5;
+const fitD=()=>{const a=Math.max(0.2,fig.clientWidth/Math.max(1,fig.clientHeight));return fitSize*2.4*Math.max(1,0.9/a)};
 const fig=$('fig'),cv=$('cv');
 function init3d(){
  if(typeof THREE==='undefined'){fig.insertAdjacentHTML('beforeend','<div class="hint" style="top:10px">לא הצלחתי לטעון את התצוגה התלת-ממדית. החישוב עובד גם בלעדיה.</div>');return}
@@ -712,15 +714,16 @@ function init3d(){
  scene.add(new THREE.AmbientLight(0xffffff,0.75));const dl=new THREE.DirectionalLight(0xffffff,0.6);dl.position.set(5,10,7);scene.add(dl);
  group=new THREE.Group();scene.add(group);
  new ResizeObserver(draw3d).observe(fig);
- let ptrs=new Map(),pd=0;
+ let ptrs=new Map(),pd=0,pm=null;
  fig.addEventListener('pointerdown',e=>{fig.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY})});
  fig.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId);
   if(ptrs.size===1){th-=(e.clientX-p.x)*0.01;ph=Math.min(1.5,Math.max(0.1,ph-(e.clientY-p.y)*0.01))}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pd)dist=Math.min(80,Math.max(2,dist*pd/d));pd=d}
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mm={x:(a.x+b.x)/2,y:(a.y+b.y)/2};if(pd)dist=Math.min(80,Math.max(0.6,dist*pd/d));pd=d;
+   if(pm){cam.updateMatrixWorld();const rgt=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),upv=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1),k=dist*1.2/Math.max(200,fig.clientHeight);panOff.addScaledVector(rgt,-(mm.x-pm.x)*k).addScaledVector(upv,(mm.y-pm.y)*k)}pm=mm}
   render()});
- const up=e=>{ptrs.delete(e.pointerId);pd=0};fig.addEventListener('pointerup',up);fig.addEventListener('pointercancel',up);
- fig.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(80,Math.max(2,dist*(1+Math.sign(e.deltaY)*0.1)));render()},{passive:false});
+ const up=e=>{ptrs.delete(e.pointerId);pd=0;pm=null};fig.addEventListener('pointerup',up);fig.addEventListener('pointercancel',up);
+ fig.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(80,Math.max(0.6,dist*(1+Math.sign(e.deltaY)*0.1)));render()},{passive:false});
 }
 function draw3d(){
  if(!R)return;
@@ -755,30 +758,35 @@ function draw3d(){
  if(pipeGeom){const G=pipeGeom,tube=(a,b,r,col)=>{const A=new THREE.Vector3(a[0],a[2],a[1]),B=new THREE.Vector3(b[0],b[2],b[1]),L=A.distanceTo(B);if(L<1e-4)return;const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,10),new THREE.MeshLambertMaterial({color:col}));m.position.copy(A).add(B).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());group.add(m)};
   const poly=(pts,r,col)=>{for(let i=1;i<pts.length;i++)tube(pts[i-1],pts[i],r,col)};
   poly(G.A.pts,0.03,0xe65100);G.B.forEach(b=>poly(b.pts,0.022,0xff9800));
-  (G.cuts||[]).forEach((c,i)=>{const txt=`${i+1} · ${c.cut<0.05?'ניפל':Math.round(c.cut*100)+' ס״מ'}`,cv2=document.createElement('canvas');cv2.width=320;cv2.height=96;const g=cv2.getContext('2d');
-   g.fillStyle='rgba(255,255,255,0.92)';g.strokeStyle='#e65100';g.lineWidth=6;g.beginPath();if(g.roundRect)g.roundRect(4,4,312,88,22);else g.rect(4,4,312,88);g.fill();g.stroke();
-   g.fillStyle='#bf360c';g.font='bold 50px Heebo,sans-serif';g.textAlign='center';g.textBaseline='middle';g.direction='rtl';g.fillText(txt,160,52);
-   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv2),depthTest:false}));
-   const off=c.vz?0.22:0.14;sp.position.set(c.mid[0]+(c.vz?off:0),c.mid[2]-(c.vz?0:off),c.mid[1]);const k=Math.max(0.9,Math.min(1.5,Math.max(mx[0]-mn[0],mx[2]-mn[2],1)*0.22));sp.scale.set(k,k*0.3,1);sp.renderOrder=10;group.add(sp)});
+  const LS=Math.max(1,Math.min(1.8,Math.max(mx[0]-mn[0],mx[2]-mn[2],1)/4)),wIn=G.wl==='D'?[1,0,0]:G.wl==='B'?[-1,0,0]:G.wl==='A'?[0,0,1]:[0,0,-1];
+  (G.cuts||[]).forEach(c=>{const txt=c.cut<0.05?'ניפל':String(Math.round(c.cut*100)),cv2=document.createElement('canvas');cv2.width=256;cv2.height=96;const g=cv2.getContext('2d');
+   g.font='bold 70px Heebo,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=10;g.strokeStyle='rgba(255,255,255,0.85)';g.strokeText(txt,128,52);g.fillStyle='rgba(191,54,12,0.8)';g.fillText(txt,128,52);
+   const th2=0.24*LS,m=new THREE.Mesh(new THREE.PlaneGeometry(th2*256/96,th2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv2),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+   let u,n;if(c.vz){u=new THREE.Vector3(0,1,0);n=new THREE.Vector3(...wIn)}else{const dx=Math.abs(c.d2[0])>Math.abs(c.d2[1]);u=dx?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,-1);n=new THREE.Vector3(0,1,0)}
+   const v=new THREE.Vector3().crossVectors(n,u);m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u,v,n));
+   m.position.set(c.mid[0],c.mid[2],c.mid[1]).addScaledVector(v,c.vz?0.14:0.14*LS).addScaledVector(n,0.02);m.renderOrder=10;group.add(m)});
   G.N.forEach(n=>{const m=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,8),new THREE.MeshLambertMaterial({color:0x111111}));m.position.set(n[0],G.zc-G.drop-0.03,n[1]);group.add(m)});
   const ow=Math.max(G.off,0.17),R=G.R0,tw=G.wl,cx=tw==='D'?R[0]-G.off+ow:tw==='B'?R[0]+G.off-ow:R[0],cy=tw==='A'?R[1]-G.off+ow:tw==='C'?R[1]+G.off-ow:R[1],th=Math.max(0.2,G.z0-G.PZ-0.05);
   const tg=new THREE.CylinderGeometry(0.15,0.15,th,20),tk=new THREE.Mesh(tg,new THREE.MeshLambertMaterial({color:0xd7261e}));tk.position.set(cx,G.PZ+th/2,cy);group.add(tk);
   const cm=v=>Math.round(v*100),onX=G.wl==='A'||G.wl==='C',w1=onX?'D':'A',w2=onX?'B':'C';
-  const L=[`יציאה: ${cm(G.z0-G.PZ)} ס״מ מהרצפה`,`ציר ${onX?'X':'Y'}: ${cm(G.s)} ס״מ מקיר ${w1}`,`${cm(G.span-G.s)} ס״מ מקיר ${w2}`];
-  const c3=document.createElement('canvas');c3.width=560;c3.height=230;const g3=c3.getContext('2d');g3.fillStyle='rgba(255,255,255,0.94)';g3.strokeStyle='#d7261e';g3.lineWidth=7;g3.beginPath();if(g3.roundRect)g3.roundRect(4,4,552,222,26);else g3.rect(4,4,552,222);g3.fill();g3.stroke();
-  g3.fillStyle='#8e1b14';g3.font='bold 46px Heebo,sans-serif';g3.textAlign='center';g3.textBaseline='middle';g3.direction='rtl';L.forEach((t,i)=>g3.fillText(t,280,48+i*66));
-  const s3=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c3),depthTest:false}));const k3=Math.max(1.3,Math.min(2.2,Math.max(mx[0]-mn[0],mx[2]-mn[2],1)*0.33));s3.scale.set(k3,k3*230/560,1);s3.position.set(cx,G.PZ+th+0.35+k3*0.2,cy);s3.renderOrder=11;group.add(s3)}
+  const L=[`גובה ${cm(G.z0-G.PZ)}`,`${onX?'X':'Y'}: ${cm(G.s)} מ-${w1} · ${cm(G.span-G.s)} מ-${w2}`];
+  const c3=document.createElement('canvas');c3.width=480;c3.height=150;const g3=c3.getContext('2d');g3.font='bold 54px Heebo,sans-serif';g3.textAlign='center';g3.textBaseline='middle';g3.direction='rtl';g3.lineWidth=10;g3.strokeStyle='rgba(255,255,255,0.85)';g3.fillStyle='rgba(142,27,20,0.85)';
+  L.forEach((t,i)=>{g3.strokeText(t,240,40+i*70);g3.fillText(t,240,40+i*70)});
+  const s3=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c3),depthTest:false,transparent:true}));const k3=1.2*LS;s3.scale.set(k3,k3*150/480,1);s3.position.set(cx,G.PZ+th+0.25,cy);s3.renderOrder=11;group.add(s3)}
  const sx=mx[0]-mn[0],sz=mx[2]-mn[2],size=Math.max(sx,sz,mx[1]-mn[1],1);
  const gs=Math.ceil(Math.max(sx,sz))+2;const grid=new THREE.GridHelper(gs,gs,0x8899a6,0x8899a6);grid.material.transparent=true;grid.material.opacity=0.35;
  grid.position.set(mn[0]+sx/2,0,mn[2]+sz/2);group.add(grid);
  center.set(mn[0]+sx/2,(mn[1]+mx[1])/2,mn[2]+sz/2);
- if(!draw3d.fit||draw3d.fit!==Math.round(size*10)){dist=size*2.4;draw3d.fit=Math.round(size*10)}
+ fitSize=size;fitDist=fitD();if(!draw3d.fit||draw3d.fit!==Math.round(size*10)){dist=fitDist;panOff.set(0,0,0);draw3d.fit=Math.round(size*10)}
  render();
 }
 function render(){if(!R)return;const W=fig.clientWidth,H=fig.clientHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
- cam.position.set(center.x+dist*Math.sin(ph)*Math.sin(th),center.y+dist*Math.cos(ph),center.z+dist*Math.sin(ph)*Math.cos(th));cam.lookAt(center);R.render(scene,cam)}
+ const C=center.clone().add(panOff);cam.position.set(C.x+dist*Math.sin(ph)*Math.sin(th),C.y+dist*Math.cos(ph),C.z+dist*Math.sin(ph)*Math.cos(th));cam.lookAt(C);R.render(scene,cam)}
 
-$('topv').addEventListener('pointerdown',e=>e.stopPropagation());
+document.querySelectorAll('.fbtns button').forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
+$('fitv').onclick=()=>{panOff.set(0,0,0);fitDist=fitD();dist=fitDist;render()};
+const setFull=on=>{fig.classList.toggle('full',on);$('fullv').textContent=on?'סגירה':'מסך מלא';document.body.style.overflow=on?'hidden':'';setTimeout(()=>{panOff.set(0,0,0);fitDist=fitD();dist=fitDist;render()},60)};
+$('fullv').onclick=()=>setFull(!fig.classList.contains('full'));
 $('topv').onclick=()=>{const top=ph<0.2;th=top?0.8:0;ph=top?1.0:0.02;$('topv').textContent=top?'מבט מלמעלה':'מבט תלת-ממד';render()};
 syncSettings();renderTable();doorRender();renderCost();pricesRender();rooms();renderMedia();init3d();update();
 }
