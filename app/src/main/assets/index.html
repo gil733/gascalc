@@ -51,6 +51,8 @@ label{font-size:14px;color:var(--mut);display:grid;gap:4px}
 .vol{white-space:nowrap;font-weight:700;text-align:left;direction:ltr}
 pre{background:var(--panel);border-radius:10px;padding:14px;white-space:pre-wrap;font:15px/1.6 Heebo,sans-serif;margin:0}
 .note{font-size:13px;color:var(--mut)}
+.okc{color:#2e7d32}.bad{color:var(--red)}
+.pdet{margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.pdet summary{cursor:pointer;font-weight:500;min-height:32px}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}
 .mth{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--panel);border:1px solid var(--line);padding:0;min-height:0;cursor:pointer}
 .mth img{width:100%;height:100%;object-fit:cover;display:block}
@@ -142,6 +144,20 @@ button.danger{color:#ff8a80}
   <h2>מיכלים מתאימים</h2>
   <div id="opts"></div>
   <p class="note">מוצגים רק פתרונות של מיכל אחד. מוצגים מיכלים שהנפח הנטו נמצא בטווח נפח הכיבוי שלהם לפי טופס ההרצה, וכמות הגז הנדרשת לא עוברת את המילוי המרבי. הנתונים מטפסי ההרצה של טלפייר: Fike Impulse (מדריך Fike ‏06-542 Rev.4) ו-SAFE ‏(TFN-200 Rev.A).</p>
+</div>
+
+<div class="band">
+  <h2>תכנון צנרת</h2>
+  <p class="sub" id="psub"></p>
+  <div class="set" id="pset"></div>
+  <div class="warns" id="pwarns" style="margin-top:12px"></div>
+  <table class="ct" id="pseg" style="margin-top:12px"></table>
+  <h3 class="zh">כתב כמויות לצנרת</h3>
+  <table class="ct"><thead><tr><th>פריט</th><th>כמות</th><th>ליחידה ₪</th><th>עלות ₪</th></tr></thead><tbody id="pbom"></tbody></table>
+  <div class="tot"><span>סה״כ צנרת ואביזרים (לפני מע״מ)</span><span id="ptot" class="num"></span></div>
+  <details class="pdet"><summary>מחירי צנרת ואביזרים (משותפים לכל החדרים)</summary><div id="pprices"></div></details>
+  <div class="btns"><button class="pri" id="pcopy">העתק תכנון וכתב כמויות</button><span id="pcopied" class="note" style="align-self:center"></span></div>
+  <p class="note">התוואי נבנה אוטומטית: עלייה מהמיכל לאורך הקיר עד מתחת לתקרה, ריצה לאורך התקרה (קודם לאורך הקיר של המיכל ואז אל הנחיר), וירידה לנחיר. בשני נחירים, הטי נמצא באמצע בין הנחירים והענפים שווים. מעבר מתחת לקורה מוסיף 4 זוויות. מגבלות מקטע B נבדקות לכל ענף בנפרד. החיבור ליציאת המיכל לא נספר כזווית. יש לבדוק מול טופס ההרצה של היצרן.</p>
 </div>
 
 <div class="band">
@@ -392,7 +408,7 @@ function update(){
  const Ztxt=multiZ?'\n'+A.Z.map(z=>`${ZONES[z.zn]}: ${f(z.r.net,2)} מ״ק, ${f(z.r.W,2)} ק״ג, גובה עד ${f(z.r.top)} מ׳`).join('\n'):'';
  const Ctxt=lines.map(l=>`\nמיכל${multiZ?' – '+l.lab:''}: ${l.txt}${l.pk&&l.pk.c.pn?` (${strip(l.pk.c.pn)})`:''}${l.pk?`\nריכוז בפועל: ${f(l.pk.ac,2)}%\n`+l.pk.c.det.map(d=>'• '+strip(d)).join('\n'):''}${l.z&&l.z.eng?'\n'+strip(l.z.eng):''}`).join('\n');
  $('sum').textContent=`חישוב נפח וכמות גז – ${st.name}\nתאריך: ${new Date().toLocaleDateString('he-IL')}\n${L}\n\nנפח ברוטו: ${f(r.gross)} מ״ק\nהפחתות: ${f(r.sub)} מ״ק${r.overlap>0.005?` (אחרי ניכוי חפיפה של ${f(r.overlap)} מ״ק בין קורות/עמודים)`:''}\nנפח נטו: ${f(r.net)} מ״ק${Ztxt}\nגז: ${r.g.lab}, ריכוז ${f(r.C,1)}%, טמפ׳ ${f(r.T,0)}°C, ‏S=${r.S.toFixed(4)}\nכמות נדרשת: ${f(r.W,2)} ק״ג${A.useCombo?'\nתצורה: מיכל אחד עם נחיר לכל אזור':''}\n${Ctxt}\nגובה מרבי בחדר: ${f(r.top)} מ׳`;
- costUpdate(lines,r);save();draw3d();
+ pipeUpdate(lines);costUpdate(lines,r);save();draw3d();
 }
 function syncSettings(){$('mk').value=st.mk||'all';$('gas').value=st.gas;$('conc').value=st.conc;$('temp').value=st.temp;$('hmax').value=st.hmax}
 
@@ -417,7 +433,7 @@ $('mk').onchange=e=>{st.mk=e.target.value;update()};
 $('opts').addEventListener('change',e=>{const n=e.target.name;if(n==='mode'){st.mode=e.target.value;update()}else if(n.startsWith('pick-')){st.picks=st.picks||{};st.picks[n.slice(5)]=e.target.value;update()}});
 ['conc','temp','hmax'].forEach(k=>$(k).addEventListener('input',e=>{st[k]=+e.target.value;update()}));
 function rooms(){$('roomSel').innerHTML=db.rooms.map(r=>`<option value="${r.id}"${r.id===st.id?' selected':''}>${esc(r.name)}</option>`).join('');$('roomName').value=st.name}
-function switchTo(r){st=r;syncSettings();renderTable();renderCost();rooms();renderMedia();draw3d.fit=0;update()}
+function switchTo(r){st=r;pipeKey='';syncSettings();renderTable();renderCost();rooms();renderMedia();draw3d.fit=0;update()}
 $('roomSel').onchange=e=>switchTo(db.rooms.find(r=>r.id===e.target.value));
 $('roomName').addEventListener('input',e=>{st.name=e.target.value;const o=$('roomSel').selectedOptions[0];if(o)o.textContent=st.name;update()});
 $('rNew').onclick=()=>{const r=newRoom('חדר חדש');r.blocks=[{n:'אזור ראשי',t:'v',l:4,w:3,h:3,x:0,y:0,z:0}];db.rooms.unshift(r);switchTo(r);$('roomName').focus();$('roomName').select()};
@@ -524,6 +540,118 @@ $('cround').addEventListener('input',e=>{db.cround=+e.target.value;update()});
 $('creset').onclick=()=>{db.cp={};db.cdisc=35;db.cround=0.5;renderCost();update()};
 $('ccopy').onclick=async()=>{if(AB&&AB.copy){AB.copy(costTxt);$('ccopied').textContent='הועתק';return}try{await navigator.clipboard.writeText(costTxt);$('ccopied').textContent='הועתק'}catch(e){$('ccopied').textContent='לא הצלחתי להעתיק'}};
 
+/* ---- צנרת ---- */
+const DIAS=['3/8','1/2','3/4','1'];
+const LIMS={'fk9-1':{A:{d:'1/2',len:10.6,el:8,per:0.5}},
+ 'fk9-2':{A:{d:'1/2',len:8,el:6,per:0.5},B:{d:'3/8',len:3,el:4,per:0.4},tol:0.1},
+ 'sf15-1':{A:{d:'3/4',len:10,el:8}},
+ 'sf15-2':{A:{d:'3/4',len:10.5,el:6},B:{d:'1/2',len:1,el:4},tol:0.1},
+ 'sf15-hi':{A:{d:'1',len:10,el:8}}};
+const PP=()=>{db.pp=Object.assign({m:{},el:{},tee:{},sup:0,adp:0,waste:10,span:1.5},db.pp||{});return db.pp};
+const pnum=(v,d)=>v===''||v==null||isNaN(+v)?d:+v;
+function PS(){const P=st.blocks.find(v=>v.t==='v'&&(v.zn||'room')==='room')||st.blocks.find(v=>v.t==='v');
+ st.pipe=Object.assign({p:P?P.id:0,wall:'D',pos:'',hOut:0.8,off:0.08,gap:0.05,drop:0.2,nz:'360',dia:'1/2',n1x:'',n1y:'',n2x:'',n2y:''},st.pipe||{});
+ if(!st.blocks.some(v=>v.t==='v'&&v.id==st.pipe.p)&&P)st.pipe.p=P.id;return st.pipe}
+let pipeGeom=null,pipeTxt='',pipeKey='';
+function pipePlan(pk){
+ const S=PS(),P=st.blocks.find(v=>v.t==='v'&&v.id==S.p);if(!P)return null;
+ const PL=+P.l||0,PW=+P.w||0,PX=+P.x||0,PY=+P.y||0,PZ=+P.z||0,PH=+P.h||0;if(!(PL>0&&PW>0&&PH>0))return null;
+ const off=pnum(S.off,0.08),gap=pnum(S.gap,0.05),drop=pnum(S.drop,0.2),hOut=pnum(S.hOut,0.8);
+ const zc=PZ+PH-gap,z0=PZ+Math.min(Math.max(hOut,0),PH-gap);
+ const wl=S.wall||'D',span=(wl==='A'||wl==='C')?PL:PW,s=Math.min(Math.max(pnum(S.pos,span/2),0),span);
+ const R0=wl==='A'?[PX+s,PY+off]:wl==='C'?[PX+s,PY+PW-off]:wl==='D'?[PX+off,PY+s]:[PX+PL-off,PY+s];
+ const along=(wl==='A'||wl==='C')?'x':'y';
+ const two=!!(pk&&pk.c.noz===2);
+ const cp=(x,y)=>[PX+Math.min(Math.max(x,0),PL),PY+Math.min(Math.max(y,0),PW)];
+ const lx=PL>=PW;let N=[];
+ if(two)N=[cp(pnum(S.n1x,lx?PL/4:PL/2),pnum(S.n1y,lx?PW/2:PW/4)),cp(pnum(S.n2x,lx?PL*3/4:PL/2),pnum(S.n2y,lx?PW/2:PW*3/4))];
+ else N=[cp(pnum(S.n1x,PL/2),pnum(S.n1y,PW/2))];
+ const beams=st.blocks.filter(b=>b.t==='b'&&parentOf(b)===P).flatMap(boxes).map(g=>({x0:+g.x,x1:+g.x+(+g.l),y0:+g.y,y1:+g.y+(+g.w),zb:+g.z}));
+ let dipN=0;
+ function leg(p,q){const out=[];const ax=Math.abs(p[0]-q[0])>1e-9?0:1;if(Math.abs(p[0]-q[0])<1e-9&&Math.abs(p[1]-q[1])<1e-9)return out;
+  const a=p[ax],bq=q[ax],dir=Math.sign(bq-a),c=p[1-ax],lo=Math.min(a,bq),hi=Math.max(a,bq);
+  const iv=beams.filter(B=>{const c0=ax?B.x0:B.y0,c1=ax?B.x1:B.y1,s0=ax?B.y0:B.x0,s1=ax?B.y1:B.x1;return c>c0&&c<c1&&s1>lo&&s0<hi&&B.zb<zc}).map(B=>{const s0=ax?B.y0:B.x0,s1=ax?B.y1:B.x1;return {s0:Math.max(lo,s0-0.05),s1:Math.min(hi,s1+0.05),zd:B.zb-0.05}}).sort((u,v)=>u.s0-v.s0);
+  const M=[];iv.forEach(u=>{const L=M[M.length-1];if(L&&u.s0<=L.s1){L.s1=Math.max(L.s1,u.s1);L.zd=Math.min(L.zd,u.zd)}else M.push({...u})});
+  if(dir<0)M.reverse();
+  const pt=(sv,z)=>ax?[c,sv,z]:[sv,c,z];
+  M.forEach(u=>{const e0=dir>0?u.s0:u.s1,e1=dir>0?u.s1:u.s0;out.push(pt(e0,zc),pt(e0,u.zd),pt(e1,u.zd),pt(e1,zc));dipN++});
+  out.push(pt(bq,zc));return out}
+ function route(from,to,first){const mid=first==='x'?[to[0],from[1]]:[from[0],to[1]];const pts=[];let cur=from;
+  [mid,to].forEach(q=>{if(Math.abs(q[0]-cur[0])>1e-9||Math.abs(q[1]-cur[1])>1e-9){pts.push(...leg(cur,q));cur=q}});return pts}
+ const met=pts=>{let len=0,el=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];len+=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])}
+  const dirs=[];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);if(L>1e-6)dirs.push([(b[0]-a[0])/L,(b[1]-a[1])/L,(b[2]-a[2])/L])}
+  for(let i=1;i<dirs.length;i++)if(dirs[i][0]*dirs[i-1][0]+dirs[i][1]*dirs[i-1][1]+dirs[i][2]*dirs[i-1][2]<0.999)el++;return {pts,len,el}};
+ let A,B=[],T=null;
+ if(!two){A=met([[R0[0],R0[1],z0],[R0[0],R0[1],zc],...route(R0,N[0],along),[N[0][0],N[0][1],zc-drop]]);}
+ else{T=[(N[0][0]+N[1][0])/2,(N[0][1]+N[1][1])/2];const bx=Math.abs(N[0][0]-N[1][0])>=Math.abs(N[0][1]-N[1][1])?'x':'y',oi=bx==='x'?1:0;
+  if(Math.abs(T[oi]-R0[oi])<0.05){const lo=oi?PY:PX,hi=oi?PY+PW:PX+PL,sg=(hi-T[oi])>=(T[oi]-lo)?1:-1;T=T.slice();T[oi]=Math.min(hi,Math.max(lo,T[oi]+sg*0.3))}
+  A=met([[R0[0],R0[1],z0],[R0[0],R0[1],zc],...route(R0,T,bx)]);
+  B=N.map(n=>met([[T[0],T[1],zc],...route(T,n,bx),[n[0],n[1],zc-drop]]))}
+ return {P,PZ,PH,zc,z0,drop,R0,wl,off,N,T,A,B,two,dipN,beams,nz:S.nz||'360'}}
+function pipeRender(pk,lim){
+ const S=PS(),two=!!(pk&&pk.c.noz===2),key=st.id+'|'+two+'|'+!!lim+'|'+st.blocks.filter(v=>v.t==='v').map(v=>v.id+v.n).join(',');
+ if(key===pipeKey)return;pipeKey=key;
+ const vs=st.blocks.filter(v=>v.t==='v'),wl=S.wall||'D',inp=(k,lab,ph)=>`<label>${lab}<input type="number" inputmode="decimal" step="0.05" data-p="${k}" value="${S[k]??''}"${ph?` placeholder="${ph}"`:''}></label>`;
+ $('pset').innerHTML=`<label>חלל<select data-p="p">${vs.map(v=>`<option value="${v.id}"${v.id==S.p?' selected':''}>${esc(v.n)}</option>`).join('')}</select></label>
+ <label>המיכל צמוד לקיר<select data-p="wall">${['A','B','C','D'].map(x=>`<option value="${x}"${wl===x?' selected':''}>קיר ${x}</option>`).join('')}</select></label>
+ ${inp('pos',wl==='A'||wl==='C'?'מרחק המיכל מקיר D (מ׳)':'מרחק המיכל מקיר A (מ׳)','אמצע הקיר')}
+ ${inp('hOut','גובה יציאת המיכל מהרצפה (מ׳)')}${inp('off','מרחק הצנרת מהקיר (מ׳)')}${inp('gap','מרווח מהתקרה (מ׳)')}${inp('drop','ירידה לנחיר (מ׳)')}
+ ${inp('n1x',two?'נחיר 1: מרחק מקיר D (מ׳)':'נחיר: מרחק מקיר D (מ׳)','אוטומטי')}${inp('n1y',two?'נחיר 1: מרחק מקיר A (מ׳)':'נחיר: מרחק מקיר A (מ׳)','אוטומטי')}
+ ${two?inp('n2x','נחיר 2: מרחק מקיר D (מ׳)','אוטומטי')+inp('n2y','נחיר 2: מרחק מקיר A (מ׳)','אוטומטי'):''}
+ <label>סוג נחיר<select data-p="nz"><option value="360"${S.nz!=='180'?' selected':''}>360°</option><option value="180"${S.nz==='180'?' selected':''}>180°</option></select></label>
+ ${lim?'':`<label>קוטר צנרת<select data-p="dia">${DIAS.map(d=>`<option value="${d}"${S.dia===d?' selected':''}>${d}"</option>`).join('')}</select></label>`}`;
+}
+function pricesRender(){const p=PP(),cell=(g,d)=>`<input type="number" inputmode="decimal" step="1" min="0" data-pp="${g}" data-d="${d}" value="${p[g][d]??''}" placeholder="0">`;
+ $('pprices').innerHTML=`<table class="ct pt"><thead><tr><th>קוטר</th><th>צינור, למטר ₪</th><th>זווית 90° ₪</th><th>טי ₪</th></tr></thead><tbody>${DIAS.map(d=>`<tr><td data-l="קוטר"><b class="num">${d}"</b></td><td data-l="צינור, למטר ₪">${cell('m',d)}</td><td data-l="זווית 90° ₪">${cell('el',d)}</td><td data-l="טי ₪">${cell('tee',d)}</td></tr>`).join('')}</tbody></table>
+ <div class="set" style="margin-top:12px"><label>עוגן / תליה ליחידה ₪<input type="number" inputmode="decimal" step="1" min="0" data-pp="sup" value="${p.sup||''}" placeholder="0"></label><label>מחבר יציאת מיכל ₪<input type="number" inputmode="decimal" step="1" min="0" data-pp="adp" value="${p.adp||''}" placeholder="0"></label><label>פחת צנרת %<input type="number" inputmode="decimal" step="1" min="0" data-pp="waste" value="${p.waste}"></label><label>מרחק בין עוגנים (מ׳)<input type="number" inputmode="decimal" step="0.1" min="0.3" data-pp="span" value="${p.span}"></label></div>`}
+function pipeUpdate(lines){
+ const L0=lines.find(l=>!l.z||l.z.zn==='room')||lines[0],pk=L0&&L0.pk||null,lim=pk?LIMS[pk.c.id]:null;
+ pipeRender(pk,lim);
+ const G=pipePlan(pk);pipeGeom=G;
+ if(!G){$('pseg').innerHTML='';$('pbom').innerHTML='';$('ptot').textContent='';$('pwarns').innerHTML='<div class="warn">צריך להגדיר חלל עם מידות כדי לתכנן צנרת.</div>';pipeTxt='';return}
+ const S=PS(),pp=PP(),w=[],dA=lim?lim.A.d:(S.dia||'1/2'),dB=lim&&lim.B?lim.B.d:dA;
+ $('psub').textContent=pk?`לפי המיכל שנבחר: ${nmT(pk.c)}`:'אין מיכל pre-engineered נבחר. התוואי מחושב, אבל אין מגבלות טופס לבדיקה.';
+ const chk=(m,l,lab)=>{if(!l)return {ok:null,txt:'—'};const ex=Math.max(0,m.el-l.el);let maxL=l.len,ok=true;
+  if(ex>0){if(l.per)maxL=l.len-ex*l.per;else ok=false}
+  if(m.len>maxL+1e-9)ok=false;
+  const txt=`מותר עד ${f(maxL,2)} מ׳ ועד ${l.el} זוויות${ex>0&&l.per?` (הורדו ${f(ex*l.per,1)} מ׳ על ${ex} זוויות עודפות)`:''}`;
+  if(!ok)w.push(`${lab}: ${f(m.len,2)} מ׳ עם ${m.el} זוויות חורג מהטופס (${txt}). צריך לקצר את התוואי, להזיז את המיכל או את הנחיר, או לבצע הרצת מחשב.`);
+  return {ok,txt}};
+ const rows=[];const cA=chk(G.A,lim&&lim.A,G.two?'מקטע A':'הצנרת');
+ rows.push({n:G.two?'מקטע A (מיכל עד טי)':'מיכל עד נחיר',d:dA,m:G.A,c:cA});
+ G.B.forEach((b,i)=>rows.push({n:`מקטע B, ענף ${i+1} (טי עד נחיר ${i+1})`,d:dB,m:b,c:chk(b,lim&&lim.B,`מקטע B ענף ${i+1}`)}));
+ if(G.two&&lim&&lim.tol!=null){const a=G.B[0].len,b=G.B[1].len,dv=Math.abs(a-b)/Math.max(a,b);if(dv>lim.tol)w.push(`שני הענפים של מקטע B לא שווים (${f(a,2)} ו-${f(b,2)} מ׳, הפרש ${f(dv*100,0)}%). מותר עד ${lim.tol*100}%.`)}
+ if(G.drop>0.3)w.push(`הירידה לנחיר (${f(G.drop*100,0)} ס״מ) גדולה מ-30 ס״מ.`);
+ if(G.zc-G.PZ>4)w.push(`הצנרת עוברת בגובה ${f(G.zc-G.PZ,2)} מ׳ מהרצפה, מעל 4 מ׳. בטפסי ההרצה זה לא מותר.`);
+ if(G.dipN)w.push(`הצנרת עוברת מתחת ל-${G.dipN} קורות. כל מעבר מוסיף 4 זוויות וירידה ועלייה לאורך הקורה. אפשר להזיז את המיכל או את הנחיר כדי לחסוך.`);
+ G.N.forEach((n,i)=>{if(G.beams.some(B=>n[0]>B.x0&&n[0]<B.x1&&n[1]>B.y0&&n[1]<B.y1))w.push(`${G.N.length>1?'נחיר '+(i+1):'הנחיר'} נמצא מתחת לקורה. כדאי להזיז אותו לצד הקורה (שדות "מרחק מקיר D / A").`)});
+ if(pk&&!lim)w.push('למיכל שנבחר אין טופס הרצה בפרויקט, ולכן אין בדיקת אורך וזוויות. קוטר הצנרת נבחר ידנית.');
+ if(!pk)w.push('אין מיכל pre-engineered. התוואי לצורך כתב כמויות בלבד. התכנון הסופי לפי הרצת מחשב.');
+ $('pwarns').innerHTML=w.map(t=>`<div class="warn">${t}</div>`).join('');
+ $('pseg').innerHTML=`<thead><tr><th>מקטע</th><th>קוטר</th><th>אורך מ׳</th><th>זוויות</th><th>בדיקה מול הטופס</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="מקטע">${r.n}</td><td data-l="קוטר" class="num">${r.d}"</td><td data-l="אורך מ׳" class="num">${f(r.m.len,2)}</td><td data-l="זוויות" class="num">${r.m.el}</td><td data-l="בדיקה">${r.c.ok===null?'<span class="note">אין טופס</span>':r.c.ok?`<b class="okc">תקין</b> <span class="note">${r.c.txt}</span>`:`<b class="bad">חורג</b> <span class="note">${r.c.txt}</span>`}</td></tr>`).join('')}</tbody>`;
+ // BOM
+ const len={},el={};const add=(o,d,v)=>o[d]=(o[d]||0)+v;
+ add(len,dA,G.A.len);add(el,dA,G.A.el);G.B.forEach(b=>{add(len,dB,b.len);add(el,dB,b.el)});
+ const waste=pnum(pp.waste,10),span=Math.max(0.3,pnum(pp.span,1.5)),totLen=G.A.len+G.B.reduce((s,b)=>s+b.len,0);
+ const sup=Math.ceil(totLen/span)+G.N.length,items=[];
+ Object.keys(len).forEach(d=>{const m=Math.ceil(len[d]*(1+waste/100)*10)/10;items.push({n:`צינור ${d}" Sch-40 ללא תפר (${f(len[d],2)} מ׳ + ${waste}% פחת, ${Math.ceil(m/6)} מוטות של 6 מ׳)`,q:m,u:'מ׳',p:pnum(pp.m[d],0)})});
+ Object.keys(el).forEach(d=>{if(el[d])items.push({n:`זווית 90° ‏${d}"`,q:el[d],u:'יח׳',p:pnum(pp.el[d],0)})});
+ if(G.two)items.push({n:dA===dB?`טי ${dA}"`:`טי מקטין ${dA}"×${dB}"`,q:1,u:'יח׳',p:pnum(pp.tee[dA],0)});
+ items.push({n:'מחבר יציאת מיכל',q:1,u:'יח׳',p:pnum(pp.adp,0)});
+ items.push({n:`עוגן / תליה (כל ${f(span,1)} מ׳ + ליד כל נחיר)`,q:sup,u:'יח׳',p:pnum(pp.sup,0)});
+ let tot=0;$('pbom').innerHTML=items.map(it=>{const c=it.q*it.p;tot+=c;return `<tr><td data-l="פריט">${it.n}</td><td data-l="כמות" class="num">${it.u==='מ׳'?f(it.q,1)+' מ׳':it.q}</td><td data-l="ליחידה ₪" class="num">${it.p?f(it.p):'<span class="note">להזין</span>'}</td><td data-l="עלות ₪" class="num vol">${f(c)}</td></tr>`}).join('')+
+  `<tr><td data-l="פריט">נחיר ${G.nz}° <span class="note">(מחושב בעלות הציוד)</span></td><td data-l="כמות" class="num">${G.N.length}</td><td data-l="ליחידה ₪"></td><td data-l="עלות ₪"></td></tr>`;
+ $('ptot').textContent=f(tot)+' ₪';
+ const segT=rows.map(r=>`${r.n}: ${r.d}", ${f(r.m.len,2)} מ׳, ${r.m.el} זוויות${r.c.ok===null?'':r.c.ok?' – תקין':' – חורג!'}`).join('\n');
+ pipeTxt=`תכנון צנרת – ${st.name}\n${pk?'מיכל: '+nmT(pk.c):'ללא מיכל pre-engineered'}\nמיכל צמוד לקיר ${G.wl}, יציאה בגובה ${f(G.z0-G.PZ,2)} מ׳, צנרת ${f(G.off*100,0)} ס״מ מהקיר, ${f(pnum(S.gap,0.05)*100,0)} ס״מ מהתקרה, ירידה לנחיר ${f(G.drop*100,0)} ס״מ\n${segT}\n\nכתב כמויות:\n${items.map(it=>`${it.n} | ${it.u==='מ׳'?f(it.q,1)+' מ׳':it.q} | ${f(it.q*it.p)} ₪`).join('\n')}\nנחיר ${G.nz}° | ${G.N.length}\nסה״כ צנרת ואביזרים: ${f(tot)} ₪${w.length?'\n\nהערות:\n'+w.map(t=>'• '+t).join('\n'):''}`;
+ $('sum').textContent+=`\n\nצנרת:\n${segT}\nסה״כ צנרת ואביזרים: ${f(tot)} ₪`;
+}
+$('pset').addEventListener('input',e=>{const t=e.target,k=t.dataset.p;if(!k)return;const S=PS();
+ S[k]=(k==='wall'||k==='nz'||k==='dia')?t.value:k==='p'?t.value:(t.value===''?'':+t.value);
+ if(k==='wall'||k==='p'){pipeKey=''}update()});
+$('pprices').addEventListener('input',e=>{const t=e.target,g=t.dataset.pp;if(!g)return;const p=PP(),v=t.value===''?'':+t.value;if(t.dataset.d)p[g][t.dataset.d]=v;else p[g]=v;update()});
+$('pcopy').onclick=async()=>{if(AB&&AB.copy){AB.copy(pipeTxt);$('pcopied').textContent='הועתק';return}try{await navigator.clipboard.writeText(pipeTxt);$('pcopied').textContent='הועתק'}catch(e){$('pcopied').textContent='לא הצלחתי להעתיק'}};
+
 /* ---- 3D ---- */
 let R,scene,cam,group,th=0.8,ph=1.0,dist=12,center=new THREE.Vector3();
 const fig=$('fig'),cv=$('cv');
@@ -562,6 +690,12 @@ function draw3d(){
  const vv=vs.filter(b=>b.t==='v'),one=vv.length===1;
  vv.forEach((b,i)=>{const x=+b.x||0,y=+b.y||0,l=+b.l||0,w=+b.w||0,zt=(+b.z||0)+(+b.h||0),sz=Math.max(0.35,Math.min(0.7,Math.min(l,w)*0.22)),o=sz*0.75,col=COLS[st.blocks.indexOf(b)%COLS.length];
   lab('A',x+l/2,y-o,zt,sz,col);lab('B',x+l+o,y+w/2,zt,sz,col);lab('C',x+l/2,y+w+o,zt,sz,col);lab('D',x-o,y+w/2,zt,sz,col)});
+ if(pipeGeom){const G=pipeGeom,tube=(a,b,r,col)=>{const A=new THREE.Vector3(a[0],a[2],a[1]),B=new THREE.Vector3(b[0],b[2],b[1]),L=A.distanceTo(B);if(L<1e-4)return;const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,10),new THREE.MeshLambertMaterial({color:col}));m.position.copy(A).add(B).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());group.add(m)};
+  const poly=(pts,r,col)=>{for(let i=1;i<pts.length;i++)tube(pts[i-1],pts[i],r,col)};
+  poly(G.A.pts,0.03,0xe65100);G.B.forEach(b=>poly(b.pts,0.022,0xff9800));
+  G.N.forEach(n=>{const m=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,8),new THREE.MeshLambertMaterial({color:0x111111}));m.position.set(n[0],G.zc-G.drop-0.03,n[1]);group.add(m)});
+  const ow=Math.max(G.off,0.17),R=G.R0,tw=G.wl,cx=tw==='D'?R[0]-G.off+ow:tw==='B'?R[0]+G.off-ow:R[0],cy=tw==='A'?R[1]-G.off+ow:tw==='C'?R[1]+G.off-ow:R[1],th=Math.max(0.2,G.z0-G.PZ-0.05);
+  const tg=new THREE.CylinderGeometry(0.15,0.15,th,20),tk=new THREE.Mesh(tg,new THREE.MeshLambertMaterial({color:0xd7261e}));tk.position.set(cx,G.PZ+th/2,cy);group.add(tk)}
  const sx=mx[0]-mn[0],sz=mx[2]-mn[2],size=Math.max(sx,sz,mx[1]-mn[1],1);
  const gs=Math.ceil(Math.max(sx,sz))+2;const grid=new THREE.GridHelper(gs,gs,0x8899a6,0x8899a6);grid.material.transparent=true;grid.material.opacity=0.35;
  grid.position.set(mn[0]+sx/2,0,mn[2]+sz/2);group.add(grid);
@@ -574,7 +708,7 @@ function render(){if(!R)return;const W=fig.clientWidth,H=fig.clientHeight;R.setS
 
 $('topv').addEventListener('pointerdown',e=>e.stopPropagation());
 $('topv').onclick=()=>{const top=ph<0.2;th=top?0.8:0;ph=top?1.0:0.02;$('topv').textContent=top?'מבט מלמעלה':'מבט תלת-ממד';render()};
-syncSettings();renderTable();renderCost();rooms();renderMedia();init3d();update();
+syncSettings();renderTable();renderCost();pricesRender();rooms();renderMedia();init3d();update();
 }
 </script>
 </body>
