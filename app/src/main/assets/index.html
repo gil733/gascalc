@@ -626,10 +626,12 @@ function pipeRender(pk,lim){
  ${lim?'':`<label>קוטר צנרת<select data-p="dia">${DIAS.map(d=>`<option value="${d}"${S.dia===d?' selected':''}>${d}"</option>`).join('')}</select></label>`}`;
 }
 function pcRender(){const o=db.rooms.filter(r=>r.id!==st.id&&r.pipe);$('pcSrc').innerHTML=o.length?o.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join(''):'<option value="">אין חדרים אחרים עם תכנון צנרת</option>';$('pcGo').disabled=!o.length;$('pcMsg').textContent=''}
-let pcArm=0;
-$('pcGo').onclick=()=>{const src=db.rooms.find(r=>r.id===$('pcSrc').value);if(!src||!src.pipe)return;
- if(!pcArm){pcArm=1;$('pcGo').textContent='לחץ שוב להעתקה';$('pcMsg').textContent=`נתוני הצנרת של "${st.name}" יוחלפו בנתונים מ"${src.name}"`;setTimeout(()=>{pcArm=0;$('pcGo').textContent='העתק לחדר הזה'},4000);return}
- pcArm=0;$('pcGo').textContent='העתק לחדר הזה';const c=JSON.parse(JSON.stringify(src.pipe));delete c.p;st.pipe=c;pipeKey='';update();$('pcMsg').textContent=`הועתק מ"${src.name}". הגושים, המיכל והמחירים לא השתנו.`};
+let pcUndo=null;
+$('pcGo').onclick=()=>{const src=db.rooms.find(r=>r.id===$('pcSrc').value);if(!src||!src.pipe){$('pcMsg').textContent='לא נמצא תכנון צנרת בחדר שנבחר.';return}
+ pcUndo={room:st.id,pipe:JSON.parse(JSON.stringify(st.pipe||{}))};const c=JSON.parse(JSON.stringify(src.pipe));delete c.p;st.pipe=c;pipeKey='';update();
+ $('pcMsg').innerHTML=`הועתק מ"${esc(src.name)}". רק נתוני הצנרת השתנו. <button id="pcUndo" style="min-height:36px">ביטול</button>`;
+ $('pcUndo').onclick=()=>{if(pcUndo&&pcUndo.room===st.id){st.pipe=pcUndo.pipe;pcUndo=null;pipeKey='';update();$('pcMsg').textContent='ההעתקה בוטלה.'}};
+ $('pset').scrollIntoView({behavior:'smooth',block:'start'})};
 function pricesRender(){const p=PP(),cell=(g,d)=>`<input type="number" inputmode="decimal" step="1" min="0" data-pp="${g}" data-d="${d}" value="${p[g][d]??''}" placeholder="0">`;
  $('pprices').innerHTML=`<table class="ct pt"><thead><tr><th>קוטר</th><th>צינור, למטר ₪</th><th>זווית 90° ₪</th><th>טי ₪</th><th>פקק ₪</th></tr></thead><tbody>${DIAS.map(d=>`<tr><td data-l="קוטר"><b class="num">${d}"</b></td><td data-l="צינור, למטר ₪">${cell('m',d)}</td><td data-l="זווית 90° ₪">${cell('el',d)}</td><td data-l="טי ₪">${cell('tee',d)}</td><td data-l="פקק ₪">${cell('cap',d)}</td></tr>`).join('')}</tbody></table>
  <div class="set" style="margin-top:12px"><label>בושינג / מתאם ליציאת המיכל ₪<input type="number" inputmode="decimal" step="1" min="0" data-pp="adp" value="${p.adp||''}" placeholder="0"></label><label>תוספת ביטחון לחיתוך, לכל קטע (ס״מ)<input type="number" inputmode="decimal" step="0.5" min="0" data-pp="cut" value="${p.cut??0}"></label><label>מרחק בין נקודות עיגון (מ׳)<input type="number" inputmode="decimal" step="0.1" min="0.3" data-pp="span" value="${p.span}"></label></div>
