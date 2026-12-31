@@ -557,7 +557,7 @@ const LIMS={'fk9-1':{A:{d:'1/2',len:10.6,el:8,per:0.5}},
  'sf15-2':{A:{d:'3/4',len:10.5,el:6},B:{d:'1/2',len:1,el:4},tol:0.1},
  'sf15-hi':{A:{d:'1',len:10,el:8}}};
 const PP=()=>{db.pp=Object.assign({m:{},el:{},tee:{},cap:{},sup:0,adp:0,waste:10,span:1.5},db.pp||{});db.pp.cap=db.pp.cap||{};db.pp.sc=db.pp.sc||{};db.pp.sq=db.pp.sq||{};return db.pp};
-const SUPM={om:{n:'אומגה ועוגנים לקיר/תקרה',c:[{k:'om',n:'אומגה 1"',q:1,u:'יח׳'},{k:'anc',n:'עוגן (דיבל) + בורג',q:2,u:'יח׳'}]},
+const SUPM={om:{n:'אומגה וברגי איסכורית',c:[{k:'om',n:'אומגה 1"',q:1,u:'יח׳'},{k:'anc',n:'בורג איסכורית',q:2,u:'יח׳'}]},
  uni:{n:'יוניסטרט על מוטות הברגה',c:[{k:'uni',n:'פרופיל יוניסטרט',q:0.3,u:'מ׳'},{k:'rod',n:'מוט הברגה',q:2,u:'יח׳'},{k:'canc',n:'עוגן לבטון למוט הברגה',q:2,u:'יח׳'},{k:'ear',n:'אוזן לצינור + בורג ואום',q:1,u:'יח׳'},{k:'nut',n:'אום + דסקית',q:4,u:'יח׳'}]}};
 const pnum=(v,d)=>v===''||v==null||isNaN(+v)?d:+v;
 function PS(){const P=st.blocks.find(v=>v.t==='v'&&(v.zn||'room')==='room')||st.blocks.find(v=>v.t==='v');
@@ -606,13 +606,14 @@ function pipeRender(pk,lim){
  const mk=st.mk||'all',br=pk?pk.c.mk:(mk==='SAFE'?'SAFE':'Fike');
  $('pset').innerHTML=`<label>יצרן מיכל<select data-p="mk"><option value="all"${mk==='all'?' selected':''}>כל היצרנים</option><option value="Fike"${mk==='Fike'?' selected':''}>Fike</option><option value="SAFE"${mk==='SAFE'?' selected':''}>SAFE</option></select></label>
  <label>קוטר יציאת המיכל<select data-p="od"><option value=""${!S.od?' selected':''}>לפי המיכל (${br==='SAFE'?'3/4" אופקי':'1/2" בושינג'})</option>${DIAS.map(d=>`<option value="${d}"${S.od===d?' selected':''}>${d}"</option>`).join('')}</select></label>
+ ${br==='SAFE'?`<label>מחבר אופקי של SAFE<select data-p="hz"><option value=""${S.hz!=='no'?' selected':''}>כן, עם זווית 90° אחריו</option><option value="no"${S.hz==='no'?' selected':''}>בלי המחבר האופקי</option></select></label>`:''}
  <label>חלל<select data-p="p">${vs.map(v=>`<option value="${v.id}"${v.id==S.p?' selected':''}>${esc(v.n)}</option>`).join('')}</select></label>
  <label>המיכל צמוד לקיר<select data-p="wall">${['A','B','C','D'].map(x=>`<option value="${x}"${wl===x?' selected':''}>קיר ${x}</option>`).join('')}</select></label>
  ${inp('pos',wl==='A'||wl==='C'?'מרחק המיכל מקיר D (מ׳)':'מרחק המיכל מקיר A (מ׳)','אמצע הקיר')}
- ${inp('hOut','גובה יציאת המיכל מהרצפה (מ׳)')}${inp('off','מרחק הצנרת מהקיר (מ׳)')}${inp('gap','מרווח מהתקרה (מ׳)')}${inp('drop','ירידה לנחיר (מ׳)')}
+ ${inp('hOut','גובה מהרצפה עד תחילת הזווית ביציאת המיכל (מ׳)')}${inp('off','מרחק הצנרת מהקיר (מ׳)')}${inp('gap','מרווח מהתקרה (מ׳)')}${inp('drop','ירידה לנחיר (מ׳)')}
  ${inp('n1x',two?'נחיר 1: מרחק מקיר D (מ׳)':'נחיר: מרחק מקיר D (מ׳)','אוטומטי')}${inp('n1y',two?'נחיר 1: מרחק מקיר A (מ׳)':'נחיר: מרחק מקיר A (מ׳)','אוטומטי')}
  ${two?inp('n2x','נחיר 2: מרחק מקיר D (מ׳)','אוטומטי')+inp('n2y','נחיר 2: מרחק מקיר A (מ׳)','אוטומטי'):''}
- <label>שיטת עיגון<select data-p="sm"><option value="om"${S.sm!=='uni'?' selected':''}>אומגה ועוגנים</option><option value="uni"${S.sm==='uni'?' selected':''}>יוניסטרט ומוטות הברגה</option></select></label>
+ <label>שיטת עיגון<select data-p="sm"><option value="om"${S.sm!=='uni'?' selected':''}>אומגה וברגי איסכורית</option><option value="uni"${S.sm==='uni'?' selected':''}>יוניסטרט ומוטות הברגה</option></select></label>
  <label>סוג נחיר<select data-p="nz"><option value="360"${S.nz!=='180'?' selected':''}>360°</option><option value="180"${S.nz==='180'?' selected':''}>180°</option></select></label>
  ${lim?'':`<label>קוטר צנרת<select data-p="dia">${DIAS.map(d=>`<option value="${d}"${S.dia===d?' selected':''}>${d}"</option>`).join('')}</select></label>`}`;
 }
@@ -627,7 +628,8 @@ function pipeUpdate(lines){
  if(!G){$('pseg').innerHTML='';$('pbom').innerHTML='';$('ptot').textContent='';$('pwarns').innerHTML='<div class="warn">צריך להגדיר חלל עם מידות כדי לתכנן צנרת.</div>';pipeTxt='';return}
  const S=PS(),pp=PP(),w=[],dA=lim?lim.A.d:(S.dia||'1/2'),dB=lim&&lim.B?lim.B.d:dA;
  const br=pk?pk.c.mk:((st.mk||'')==='SAFE'?'SAFE':'Fike'),od=S.od||(br==='SAFE'?'3/4':'1/2');
- if(br==='SAFE'){G.A.el+=1;G.A.safeEl=1}
+ const hz=br==='SAFE'&&S.hz!=='no';
+ if(hz){G.A.el+=1;G.A.safeEl=1}
  $('psub').textContent=pk?`לפי המיכל שנבחר: ${nmT(pk.c)}`:'אין מיכל pre-engineered נבחר. התוואי מחושב, אבל אין מגבלות טופס לבדיקה.';
  const chk=(m,l,lab)=>{if(!l)return {ok:null,txt:'—'};const ex=Math.max(0,m.el-l.el);let maxL=l.len,ok=true;
   if(ex>0){if(l.per)maxL=l.len-ex*l.per;else ok=false}
@@ -658,7 +660,7 @@ function pipeUpdate(lines){
  const dN=G.two?dB:dA,nN=G.N.length;
  items.push({n:`טי ${dN}" למלכודת אבק בנחיר (ירידה מלמעלה, נחיר מלמטה)`,q:nN,u:'יח׳',p:pnum(pp.tee[dN],0)});
  items.push({n:`פקק ${dN}" ליציאה האמצעית של הטי (מלכודת אבק)`,q:nN,u:'יח׳',p:pnum(pp.cap[dN],0)});
- items.push({n:br==='SAFE'?(od===dA?`מתאם ${od}" מהמחבר האופקי של מיכל SAFE לצנרת`:`מתאם ${od}"×${dA}" מהמחבר האופקי של מיכל SAFE לצנרת`):(od===dA?`מחבר ${od}" מהבושינג של מיכל Fike לצנרת`:`בושינג ${od}"×${dA}" מיציאת מיכל Fike לצנרת`),q:1,u:'יח׳',p:pnum(pp.adp,0)});
+ items.push({n:hz?(od===dA?`מתאם ${od}" מהמחבר האופקי של מיכל SAFE לצנרת`:`מתאם ${od}"×${dA}" מהמחבר האופקי של מיכל SAFE לצנרת`):br==='SAFE'?(od===dA?`מחבר ${od}" מיציאת מיכל SAFE לצנרת`:`מתאם ${od}"×${dA}" מיציאת מיכל SAFE לצנרת`):(od===dA?`מחבר ${od}" מהבושינג של מיכל Fike לצנרת`:`בושינג ${od}"×${dA}" מיציאת מיכל Fike לצנרת`),q:1,u:'יח׳',p:pnum(pp.adp,0)});
  const SM=SUPM[S.sm==='uni'?'uni':'om'];
  SM.c.forEach(c=>{const per=pnum(pp.sq[c.k],c.q),q=Math.round(per*sup*100)/100;if(q>0)items.push({n:`${c.n} (עיגון, ${sup} נקודות × ${f(per,c.u==='מ׳'?2:0)})`,q,u:c.u,p:pnum(pp.sc[c.k],0)})});
  let tot=0;$('pbom').innerHTML=items.map(it=>{const c=it.q*it.p;tot+=c;return `<tr><td data-l="פריט">${it.n}</td><td data-l="כמות" class="num">${it.u==='מ׳'?f(it.q,1)+' מ׳':it.q}</td><td data-l="ליחידה ₪" class="num">${it.p?f(it.p):'<span class="note">להזין</span>'}</td><td data-l="עלות ₪" class="num vol">${f(c)}</td></tr>`}).join('')+
@@ -670,7 +672,7 @@ function pipeUpdate(lines){
 }
 $('pset').addEventListener('input',e=>{const t=e.target,k=t.dataset.p;if(!k)return;const S=PS();
  if(k==='mk'){st.mk=t.value;syncSettings();pipeKey='';update();return}
- S[k]=(k==='wall'||k==='nz'||k==='dia'||k==='od'||k==='sm')?t.value:k==='p'?t.value:(t.value===''?'':+t.value);
+ S[k]=(k==='wall'||k==='nz'||k==='dia'||k==='od'||k==='sm'||k==='hz')?t.value:k==='p'?t.value:(t.value===''?'':+t.value);
  if(k==='wall'||k==='p'){pipeKey=''}update()});
 $('pprices').addEventListener('input',e=>{const t=e.target,g=t.dataset.pp;if(!g)return;const p=PP(),v=t.value===''?'':+t.value;if(t.dataset.d)p[g][t.dataset.d]=v;else p[g]=v;update()});
 $('pcopy').onclick=async()=>{if(AB&&AB.copy){AB.copy(pipeTxt);$('pcopied').textContent='הועתק';return}try{await navigator.clipboard.writeText(pipeTxt);$('pcopied').textContent='הועתק'}catch(e){$('pcopied').textContent='לא הצלחתי להעתיק'}};
