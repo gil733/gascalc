@@ -603,7 +603,7 @@ function pipePlan(pk){
   if(Math.abs(T[oi]-R0[oi])<0.05){const lo=oi?PY:PX,hi=oi?PY+PW:PX+PL,sg=(hi-T[oi])>=(T[oi]-lo)?1:-1;T=T.slice();T[oi]=Math.min(hi,Math.max(lo,T[oi]+sg*0.3))}
   A=met([[R0[0],R0[1],z0],[R0[0],R0[1],zc],...route(R0,T,bx)]);
   B=N.map(n=>met([[T[0],T[1],zc],...route(T,n,bx),[n[0],n[1],zc-drop]]))}
- return {P,PZ,PH,zc,z0,drop,R0,wl,off,N,T,A,B,two,dipN,beams,nz:S.nz||'360'}}
+ return {P,PZ,PH,zc,z0,drop,R0,wl,off,N,T,A,B,two,dipN,beams,s,span,nz:S.nz||'360'}}
 function pipeRender(pk,lim){
  const S=PS(),two=!!(pk&&pk.c.noz===2),key=st.id+'|'+two+'|'+!!lim+'|'+(st.mk||'')+'|'+(pk?pk.c.mk:'')+'|'+st.blocks.filter(v=>v.t==='v').map(v=>v.id+v.n).join(',');
  if(key===pipeKey)return;pipeKey=key;
@@ -667,16 +667,17 @@ function pipeUpdate(lines){
    const ded=t=>t==='fit'?FA(d)-FE(d):t==='end'?-FE(d):0;
    const s0=i===1?startT:'fit',s1=i===pts.length-1?endT:'fit';
    const c=L-ded(s0)-ded(s1)+extra,vz=Math.abs(b[2]-a[2])>1e-6,kind=vz?(b[2]>a[2]?'עלייה':'ירידה'):'אופקי';
-   cuts.push({lab:`${lab} · ${kind}`,d,cc:L,cut:c})}};
+   cuts.push({lab:`${lab} · ${kind}`,d,cc:L,cut:c,mid:[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],vz})}};
  const hzE=br==='SAFE';
  cutPoly(G.A.pts,dA,hzE?'fit':'end','fit',G.two?'מקטע A':'צנרת');
  G.B.forEach((b,i)=>cutPoly(b.pts,dB,'fit','fit',`ענף ${i+1}`));
+ G.cuts=cuts;
  const stick=6,pack=ls=>{const bins=[];ls.slice().sort((x,y)=>y-x).forEach(l=>{const bn=bins.find(v=>v+l<=stick+1e-9);if(bn!==undefined)bins[bins.indexOf(bn)]+=l;else bins.push(l)});return bins.length};
  DIAS.filter(d=>cuts.some(c=>c.d===d)).forEach(d=>{const cs=cuts.filter(c=>c.d===d),net=cs.reduce((t,c)=>t+Math.max(0,c.cut),0),n=pack(cs.map(c=>Math.max(0,c.cut)));
   items.push({n:`צינור ${d}" Sch-40 ללא תפר – ${n} מוטות של 6 מ׳ (נטו לחיתוך ${f(net,2)} מ׳, ${cs.length} קטעים)`,q:n*stick,u:'מ׳',p:pnum(pp.m[d],0)})});
  const shortC=cuts.filter(c=>c.cut<0.05);
  if(shortC.length)w.push(`${shortC.length} קטעים קצרים מאוד (פחות מ-5 ס״מ אחרי ניכוי המחברים). שם צריך ניפל או לחבר מחבר למחבר.`);
- $('pcut').innerHTML=`<thead><tr><th>קטע</th><th>קוטר</th><th>מרכז למרכז ס״מ</th><th>אורך חיתוך ס״מ</th></tr></thead><tbody>${cuts.map(c=>`<tr><td data-l="קטע">${c.lab}</td><td data-l="קוטר" class="num">${c.d}"</td><td data-l="מרכז למרכז" class="num">${f(c.cc*100,1)}</td><td data-l="אורך חיתוך" class="num vol">${c.cut<0.05?'<span class="bad">ניפל</span>':f(c.cut*100,1)}</td></tr>`).join('')}</tbody>`;
+ $('pcut').innerHTML=`<thead><tr><th>#</th><th>קטע</th><th>קוטר</th><th>מרכז למרכז ס״מ</th><th>אורך חיתוך ס״מ</th></tr></thead><tbody>${cuts.map((c,i)=>`<tr><td data-l="#" class="num"><b>${i+1}</b></td><td data-l="קטע">${c.lab}</td><td data-l="קוטר" class="num">${c.d}"</td><td data-l="מרכז למרכז" class="num">${f(c.cc*100,1)}</td><td data-l="אורך חיתוך" class="num vol">${c.cut<0.05?'<span class="bad">ניפל</span>':f(c.cut*100,1)}</td></tr>`).join('')}</tbody>`;
  pipeCutTxt=`רשימת חיתוך (מחברים Class ${cls}, אורך כולל הברגה):\n`+cuts.map((c,i)=>`${i+1}. ${c.lab} ${c.d}": ${c.cut<0.05?'ניפל':f(c.cut*100,1)+' ס״מ'}`).join('\n');
  $('pwarns').innerHTML=w.map(t=>`<div class="warn">${t}</div>`).join('');
  Object.keys(el).forEach(d=>{if(el[d])items.push({n:`זווית 90° ‏${d}"`,q:el[d],u:'יח׳',p:pnum(pp.el[d],0)})});
@@ -754,9 +755,19 @@ function draw3d(){
  if(pipeGeom){const G=pipeGeom,tube=(a,b,r,col)=>{const A=new THREE.Vector3(a[0],a[2],a[1]),B=new THREE.Vector3(b[0],b[2],b[1]),L=A.distanceTo(B);if(L<1e-4)return;const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,10),new THREE.MeshLambertMaterial({color:col}));m.position.copy(A).add(B).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());group.add(m)};
   const poly=(pts,r,col)=>{for(let i=1;i<pts.length;i++)tube(pts[i-1],pts[i],r,col)};
   poly(G.A.pts,0.03,0xe65100);G.B.forEach(b=>poly(b.pts,0.022,0xff9800));
+  (G.cuts||[]).forEach((c,i)=>{const txt=`${i+1} · ${c.cut<0.05?'ניפל':Math.round(c.cut*100)+' ס״מ'}`,cv2=document.createElement('canvas');cv2.width=320;cv2.height=96;const g=cv2.getContext('2d');
+   g.fillStyle='rgba(255,255,255,0.92)';g.strokeStyle='#e65100';g.lineWidth=6;g.beginPath();if(g.roundRect)g.roundRect(4,4,312,88,22);else g.rect(4,4,312,88);g.fill();g.stroke();
+   g.fillStyle='#bf360c';g.font='bold 50px Heebo,sans-serif';g.textAlign='center';g.textBaseline='middle';g.direction='rtl';g.fillText(txt,160,52);
+   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv2),depthTest:false}));
+   const off=c.vz?0.22:0.14;sp.position.set(c.mid[0]+(c.vz?off:0),c.mid[2]-(c.vz?0:off),c.mid[1]);const k=Math.max(0.9,Math.min(1.5,Math.max(mx[0]-mn[0],mx[2]-mn[2],1)*0.22));sp.scale.set(k,k*0.3,1);sp.renderOrder=10;group.add(sp)});
   G.N.forEach(n=>{const m=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,8),new THREE.MeshLambertMaterial({color:0x111111}));m.position.set(n[0],G.zc-G.drop-0.03,n[1]);group.add(m)});
   const ow=Math.max(G.off,0.17),R=G.R0,tw=G.wl,cx=tw==='D'?R[0]-G.off+ow:tw==='B'?R[0]+G.off-ow:R[0],cy=tw==='A'?R[1]-G.off+ow:tw==='C'?R[1]+G.off-ow:R[1],th=Math.max(0.2,G.z0-G.PZ-0.05);
-  const tg=new THREE.CylinderGeometry(0.15,0.15,th,20),tk=new THREE.Mesh(tg,new THREE.MeshLambertMaterial({color:0xd7261e}));tk.position.set(cx,G.PZ+th/2,cy);group.add(tk)}
+  const tg=new THREE.CylinderGeometry(0.15,0.15,th,20),tk=new THREE.Mesh(tg,new THREE.MeshLambertMaterial({color:0xd7261e}));tk.position.set(cx,G.PZ+th/2,cy);group.add(tk);
+  const cm=v=>Math.round(v*100),onX=G.wl==='A'||G.wl==='C',w1=onX?'D':'A',w2=onX?'B':'C';
+  const L=[`יציאה: ${cm(G.z0-G.PZ)} ס״מ מהרצפה`,`ציר ${onX?'X':'Y'}: ${cm(G.s)} ס״מ מקיר ${w1}`,`${cm(G.span-G.s)} ס״מ מקיר ${w2}`];
+  const c3=document.createElement('canvas');c3.width=560;c3.height=230;const g3=c3.getContext('2d');g3.fillStyle='rgba(255,255,255,0.94)';g3.strokeStyle='#d7261e';g3.lineWidth=7;g3.beginPath();if(g3.roundRect)g3.roundRect(4,4,552,222,26);else g3.rect(4,4,552,222);g3.fill();g3.stroke();
+  g3.fillStyle='#8e1b14';g3.font='bold 46px Heebo,sans-serif';g3.textAlign='center';g3.textBaseline='middle';g3.direction='rtl';L.forEach((t,i)=>g3.fillText(t,280,48+i*66));
+  const s3=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c3),depthTest:false}));const k3=Math.max(1.3,Math.min(2.2,Math.max(mx[0]-mn[0],mx[2]-mn[2],1)*0.33));s3.scale.set(k3,k3*230/560,1);s3.position.set(cx,G.PZ+th+0.35+k3*0.2,cy);s3.renderOrder=11;group.add(s3)}
  const sx=mx[0]-mn[0],sz=mx[2]-mn[2],size=Math.max(sx,sz,mx[1]-mn[1],1);
  const gs=Math.ceil(Math.max(sx,sz))+2;const grid=new THREE.GridHelper(gs,gs,0x8899a6,0x8899a6);grid.material.transparent=true;grid.material.opacity=0.35;
  grid.position.set(mn[0]+sx/2,0,mn[2]+sz/2);group.add(grid);
